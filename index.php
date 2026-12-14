@@ -427,7 +427,7 @@ require_once __DIR__ . '/config.php';
         <!-- Filter Tab Banom Struktur -->
         <div class="flex items-center justify-center gap-2 overflow-x-auto pb-2 scrollbar-none" id="landing-filter-pengurus">
           <button data-banom="semua" class="btn-landing-pengurus-filter active px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white border border-emerald-500 shadow-sm transition">
-            Semua Jajaran (21)
+            Semua Jajaran
           </button>
           <button data-banom="Ansor" class="btn-landing-pengurus-filter px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700 transition">
             GP Ansor
@@ -2437,7 +2437,7 @@ require_once __DIR__ . '/config.php';
           <!-- Toolbar Filter Pengurus by Banom -->
           <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto scrollbar-none" id="filter-pengurus-bar">
-              <button data-banom="semua" class="btn-filter-pengurus active px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-ansor-dark border border-emerald-200">Semua (21)</button>
+              <button data-banom="semua" class="btn-filter-pengurus active px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-ansor-dark border border-emerald-200">Semua</button>
               <button data-banom="Ansor" class="btn-filter-pengurus px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">GP Ansor</button>
               <button data-banom="Banser" class="btn-filter-pengurus px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">BANSER</button>
               <button data-banom="Rijalul Ansor" class="btn-filter-pengurus px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">MDS Rijalul Ansor</button>
