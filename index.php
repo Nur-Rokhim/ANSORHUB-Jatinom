@@ -775,6 +775,12 @@ require_once __DIR__ . '/config.php';
                 <span>E-Surat Banser</span>
               </span>
             </button>
+            <button type="button" id="sidebar-btn-surat-mds" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-blue-900/50 transition">
+              <span class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                <span>E-Surat MDS RA</span>
+              </span>
+            </button>
           </div>
         </div>
 
@@ -1231,6 +1237,16 @@ require_once __DIR__ . '/config.php';
             <div class="text-left leading-tight">
               <div class="font-extrabold text-slate-800">E-Surat BANSER</div>
               <div class="text-[10px] text-red-700 font-semibold">Satkorkel Desa Jatinom</div>
+            </div>
+          </button>
+
+          <button type="button" id="subtab-surat-mds" class="subtab-surat-btn flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border border-slate-200 bg-white hover:bg-slate-50 text-slate-600">
+            <span class="w-7 h-7 rounded-lg bg-blue-900 text-gold flex items-center justify-center text-xs shrink-0">
+              <i class="fa-solid fa-book-quran"></i>
+            </span>
+            <div class="text-left leading-tight">
+              <div class="font-extrabold text-slate-800">E-Surat MDS RA</div>
+              <div class="text-[10px] text-blue-800 font-semibold">Majelis Dzikir & Sholawat Rijalul Ansor</div>
             </div>
           </button>
         </div>
@@ -3138,6 +3154,53 @@ require_once __DIR__ . '/config.php';
             </div>
 
           </div>
+
+          <!-- Blok Mengetahui Ketua GP Ansor (Khusus E-Surat MDS RA) -->
+          <div id="print-ttd-mengetahui-ansor" class="hidden mt-3 text-center">
+            <div class="font-normal text-slate-800">Mengetahui,</div>
+            <div class="font-bold text-slate-900 uppercase leading-tight">PIMPINAN RANTING GERAKAN PEMUDA ANSOR</div>
+            <div class="font-bold text-slate-900 uppercase leading-tight">DESA JATINOM</div>
+            <div class="font-bold text-slate-800 mt-0.5">Ketua</div>
+            <div class="relative w-full h-20 flex items-center justify-center">
+              <div id="print-img-stempel-mengetahui" class="w-20 h-20 pointer-events-none opacity-85 z-10 -mr-10 transform -rotate-12">
+                <!-- Injected via JS -->
+              </div>
+              <div id="print-img-ttd-mengetahui" class="w-32 h-16 flex items-center justify-center relative z-0">
+                <!-- Injected via JS -->
+              </div>
+            </div>
+            <h4 id="print-ttd-mengetahui-nama" class="font-bold text-slate-900 tracking-wide">KETUA GP ANSOR</h4>
+          </div>
+        </div>
+
+        <!-- HALAMAN 2: LAMPIRAN DAFTAR HADIR (KHUSUS E-SURAT MDS RA) -->
+        <div id="print-page-2-daftar-hadir" class="hidden mds-daftar-hadir-page mt-10 pt-8 border-t-2 border-dashed border-slate-300 print:border-none print:mt-0 print:pt-0">
+          <!-- Kop Halaman 2 (diisi otomatis dari Kop Surat Halaman 1) -->
+          <div id="print-daftar-hadir-kop"></div>
+
+          <!-- Info Kegiatan Daftar Hadir -->
+          <table class="text-xs mb-3 w-auto border-collapse mt-3">
+            <tr><td class="pr-3 py-0.5 font-semibold w-28">Tempat</td><td class="pr-2">:</td><td id="dh-tempat" class="font-medium">-</td></tr>
+            <tr><td class="pr-3 py-0.5 font-semibold">Hari, Tanggal</td><td class="pr-2">:</td><td id="dh-hari-tgl" class="font-medium">-</td></tr>
+            <tr><td class="pr-3 py-0.5 font-semibold">Waktu</td><td class="pr-2">:</td><td id="dh-waktu" class="font-medium">-</td></tr>
+            <tr><td class="pr-3 py-0.5 font-semibold">Acara</td><td class="pr-2">:</td><td id="dh-acara" class="font-medium">-</td></tr>
+          </table>
+
+          <!-- Tabel Daftar Hadir 34 Baris -->
+          <table class="w-full border-collapse border border-slate-900 text-[10.5px] mds-dh-table">
+            <thead>
+              <tr class="bg-slate-200/80 text-center font-bold">
+                <th class="border border-slate-900 py-1 px-1.5 w-8">No</th>
+                <th class="border border-slate-900 py-1 px-2">Nama Anggota</th>
+                <th class="border border-slate-900 py-1 px-2">Jabatan</th>
+                <th class="border border-slate-900 py-1 px-2">Alamat</th>
+                <th class="border border-slate-900 py-1 px-2 w-40" colspan="2">Tanda Tangan</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-print-daftar-hadir">
+              <!-- Diisi via JS -->
+            </tbody>
+          </table>
         </div>
 
       </div>

@@ -1056,10 +1056,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const bulanRomawi = document.getElementById("input-bulan-romawi")?.value || "XI";
     const tahun = document.getElementById("input-tahun-surat")?.value || "2026";
     const isBanser = state.activeSubSurat === "banser";
+    const isMds = state.activeSubSurat === "mds";
 
     if (isBanser) {
       // Format Banser: No/SKK-(JenisSurat)/Bulan(Romawi)/Tahun
       return `${noUrut}/SKK-${jenisSurat}/${bulanRomawi}/${tahun}`;
+    } else if (isMds) {
+      // Format MDS RA: No/PR-XII-22-07-02/MDS-RA/JenisSurat-Sifat/Bulan/Tahun
+      const kodeWilayah = document.getElementById("input-kode-wilayah")?.value.trim() || "PR-XII-22-07-02";
+      const sifatSurat = document.getElementById("input-sifat-surat")?.value || "02";
+      return `${noUrut}/${kodeWilayah}/MDS-RA/${jenisSurat}-${sifatSurat}/${bulanRomawi}/${tahun}`;
     } else {
       // Format Ansor: No/PR-XII-11-07-02/JenisSurat-Sifat/Bulan/Tahun
       const kodeWilayah = document.getElementById("input-kode-wilayah")?.value.trim() || "PR-XII-11-07-02";
@@ -1096,8 +1102,31 @@ document.addEventListener("DOMContentLoaded", () => {
           null
         );
       }
+    } else if (lembagaType === "rijalul") {
+      const mdsList = list.filter((p) => norm(p.lembaga).includes("rijalul"));
+      if (roleType === "ketua" || roleType === "pimpinan") {
+        return (
+          mdsList.find((p) => {
+            const j = norm(p.jabatan);
+            return j.includes("ketua") && !j.includes("wakil");
+          }) ||
+          mdsList.find((p) => norm(p.jabatan).includes("ketua")) ||
+          mdsList[0] ||
+          null
+        );
+      } else {
+        return (
+          mdsList.find((p) => {
+            const j = norm(p.jabatan);
+            return j.includes("sekretar") && !j.includes("wakil");
+          }) ||
+          mdsList.find((p) => norm(p.jabatan).includes("sekretar")) ||
+          mdsList[1] ||
+          null
+        );
+      }
     } else {
-      const ansorList = list.filter((p) => !norm(p.lembaga).includes("banser"));
+      const ansorList = list.filter((p) => !norm(p.lembaga).includes("banser") && !norm(p.lembaga).includes("rijalul"));
       if (roleType === "ketua" || roleType === "pimpinan") {
         return (
           ansorList.find((p) => {
@@ -1124,6 +1153,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function syncSignaturesWithStruktur(force = false) {
     const isBanser = state.activeSubSurat === "banser";
+    const isMds = state.activeSubSurat === "mds";
     const ttd1Nama = document.getElementById("setting-ttd1-nama");
     const ttd1Jab = document.getElementById("setting-ttd1-jabatan");
     const ttd1Nia = document.getElementById("setting-ttd1-nia");
@@ -1152,6 +1182,28 @@ document.addEventListener("DOMContentLoaded", () => {
         ttd2Nama.value = defaultKasetmaNama;
         if (ttd2Jab) ttd2Jab.value = defaultKasetmaJab;
         if (ttd2Nia) ttd2Nia.value = defaultKasetmaNia;
+      }
+    } else if (isMds) {
+      const ketuaMds = getPejabatFromStruktur("rijalul", "ketua");
+      const sekMds = getPejabatFromStruktur("rijalul", "sekretaris");
+
+      const defaultKetuaMdsNama = ketuaMds?.nama || state.settings.ketuaMdsNama || "M. Yusuf Asyaghofi";
+      const defaultKetuaMdsJab = ketuaMds?.jabatan || "Ketua";
+      const defaultKetuaMdsNia = ketuaMds?.nia ? (ketuaMds.nia.startsWith("NIA") ? ketuaMds.nia : "NIA: " + ketuaMds.nia) : "";
+
+      const defaultSekMdsNama = sekMds?.nama || "Mahmud Awaludin";
+      const defaultSekMdsJab = sekMds?.jabatan || "Sekretaris";
+      const defaultSekMdsNia = sekMds?.nia ? (sekMds.nia.startsWith("NIA") ? sekMds.nia : "NIA: " + sekMds.nia) : "";
+
+      if (ttd1Nama && (force || !ttd1Nama.value)) {
+        ttd1Nama.value = defaultKetuaMdsNama;
+        if (ttd1Jab) ttd1Jab.value = defaultKetuaMdsJab;
+        if (ttd1Nia) ttd1Nia.value = defaultKetuaMdsNia;
+      }
+      if (ttd2Nama && (force || !ttd2Nama.value)) {
+        ttd2Nama.value = defaultSekMdsNama;
+        if (ttd2Jab) ttd2Jab.value = defaultSekMdsJab;
+        if (ttd2Nia) ttd2Nia.value = defaultSekMdsNia;
       }
     } else {
       const ketua = getPejabatFromStruktur("ansor", "ketua");
@@ -1185,10 +1237,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!sel1 || !sel2) return;
 
     const isBanser = state.activeSubSurat === "banser";
-    const filtered = (list || []).filter((p) => {
+    const isMds = state.activeSubSurat === "mds";
+    let filtered = (list || []).filter((p) => {
       const l = (p.lembaga || "").toLowerCase();
-      return isBanser ? l.includes("banser") : !l.includes("banser");
+      if (isBanser) return l.includes("banser");
+      if (isMds) return l.includes("rijalul");
+      return !l.includes("banser");
     });
+    if (isMds && filtered.length === 0) filtered = list || [];
 
     const buildOptions = () => {
       let html = `<option value="">-- Pilih dari Struktur --</option>`;
@@ -1241,8 +1297,10 @@ document.addEventListener("DOMContentLoaded", () => {
     state.activeSubSurat = subType;
     const btnAnsor = document.getElementById("subtab-surat-ansor");
     const btnBanser = document.getElementById("subtab-surat-banser");
+    const btnMds = document.getElementById("subtab-surat-mds");
     const sBtnAnsor = document.getElementById("sidebar-btn-surat-ansor");
     const sBtnBanser = document.getElementById("sidebar-btn-surat-banser");
+    const sBtnMds = document.getElementById("sidebar-btn-surat-mds");
 
     const bannerTitle = document.getElementById("surat-banner-title");
     const bannerFormat = document.getElementById("surat-banner-format");
@@ -1254,21 +1312,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const labelPihak1 = document.getElementById("label-penandatangan-pihak1");
     const labelPihak2 = document.getElementById("label-penandatangan-pihak2");
 
+    // Reset all subtab & sidebar button styles first
+    const inactiveSubtab = "subtab-surat-btn flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border border-slate-200 bg-white hover:bg-slate-50 text-slate-600";
+    if (btnAnsor) btnAnsor.className = inactiveSubtab;
+    if (btnBanser) btnBanser.className = inactiveSubtab;
+    if (btnMds) btnMds.className = inactiveSubtab;
+
+    if (sBtnAnsor) sBtnAnsor.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-emerald-800/40 transition";
+    if (sBtnBanser) sBtnBanser.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-red-900/40 transition";
+    if (sBtnMds) sBtnMds.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-blue-900/40 transition";
+
     if (subType === "banser") {
-      // Styling Subtabs
-      if (btnAnsor) {
-        btnAnsor.className = "subtab-surat-btn flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border border-slate-200 bg-white hover:bg-slate-50 text-slate-600";
-      }
       if (btnBanser) {
         btnBanser.className = "subtab-surat-btn active flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border-2 border-red-700 bg-red-50 text-red-800 shadow-xs";
       }
-      // Sidebar Submenu
-      if (sBtnAnsor) sBtnAnsor.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-emerald-800/40 transition";
       if (sBtnBanser) sBtnBanser.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-white bg-red-900/70 border border-red-600/40 transition";
 
       // Form & Banner Setup Banser
       if (bannerTitle) bannerTitle.textContent = "Generator Surat Resmi Satuan Koordinasi Kelompok (SATKORKEL) BANSER Desa Jatinom";
-      if (bannerFormat) bannerFormat.textContent = "[No]/SKK-XII-11-07-02/[Jenis]-[Sifat]/[Bulan]/[Tahun]";
+      if (bannerFormat) bannerFormat.textContent = "[No]/SKK-[JenisSurat]/[Bulan(Romawi)]/[Tahun]";
       if (bannerIcon) bannerIcon.className = "fa-solid fa-shield-halved text-red-600";
       if (tplLabel) tplLabel.textContent = "1. Pilih Jenis Surat Resmi Satkorkel BANSER (12 Kode Satuan):";
       if (kodeWilInput) kodeWilInput.value = "SKK-XII-11-07-02";
@@ -1306,36 +1368,66 @@ document.addEventListener("DOMContentLoaded", () => {
       applyTemplate("SPH"); // Default Banser: SPH
 
       // --- KOP Banser ---
-      // Sembunyikan Sifat Surat (tidak dipakai Banser)
       const sifatContainer = document.getElementById("container-sifat-surat");
       if (sifatContainer) sifatContainer.classList.add("hidden");
-      // Update banner format yang benar
-      if (bannerFormat) bannerFormat.textContent = "[No]/SKK-[JenisSurat]/[Bulan(Romawi)]/[Tahun]";
-      // Toggle class banser-mode pada teks KOP
       const kopTeksEl = document.getElementById("print-kop-teks");
-      if (kopTeksEl) { kopTeksEl.classList.add("banser-mode"); kopTeksEl.classList.remove("text-right"); }
+      if (kopTeksEl) { kopTeksEl.classList.add("banser-mode"); kopTeksEl.classList.remove("mds-mode", "text-right"); }
       const kopContainerEl = document.getElementById("print-kop-container");
-      if (kopContainerEl) kopContainerEl.classList.add("banser-mode");
-      // Logo Perisai di kanan (ukuran disamakan logo banser kiri)
+      if (kopContainerEl) { kopContainerEl.classList.add("banser-mode"); kopContainerEl.classList.remove("mds-mode"); }
       const logoKananEl = document.getElementById("print-kop-logo-right");
       if (logoKananEl) {
         logoKananEl.classList.remove("hidden");
         logoKananEl.innerHTML = `<div class="kop-logo"><img src="img/logo-perisai-banser.png" alt="Logo Perisai Banser" class="w-full h-full object-contain" /></div><div class="kop-kode-wilayah text-[11px] font-bold text-transparent tracking-wider text-center mt-1 select-none">&nbsp;</div>`;
       }
-      // Tampilkan garis divider Banser
+      const dividerEl = document.getElementById("print-kop-divider");
+      if (dividerEl) dividerEl.classList.remove("hidden");
+    } else if (subType === "mds") {
+      if (btnMds) {
+        btnMds.className = "subtab-surat-btn active flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border-2 border-blue-800 bg-blue-50 text-blue-900 shadow-xs";
+      }
+      if (sBtnMds) sBtnMds.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-white bg-blue-900/80 border border-blue-500/40 transition";
+
+      // Form & Banner Setup MDS RA
+      if (bannerTitle) bannerTitle.textContent = "Generator Surat Resmi Majelis Dzikir & Sholawat Rijalul Ansor (MDS RA) Desa Jatinom";
+      if (bannerFormat) bannerFormat.textContent = "[No]/PR-XII-22-07-02/MDS-RA/[Jenis]-[Sifat]/[Bulan]/[Tahun]";
+      if (bannerIcon) bannerIcon.className = "fa-solid fa-book-quran text-blue-800";
+      if (tplLabel) tplLabel.textContent = "1. Pilih Jenis Surat Resmi MDS Rijalul Ansor (+ Lampiran Daftar Hadir):";
+      if (kodeWilInput) kodeWilInput.value = "PR-XII-22-07-02";
+      if (kopLembagaSelect) kopLembagaSelect.value = "rijalul";
+
+      // Penandatangan MDS RA (Ketua MDS di kiri, Sekretaris MDS di kanan, Mengetahui Ketua GP Ansor di bawah)
+      if (labelPihak1) labelPihak1.textContent = "Pihak 1 (Kiri - Ketua MDS RA):";
+      if (labelPihak2) labelPihak2.textContent = "Pihak 2 (Kanan - Sekretaris MDS RA):";
+      syncSignaturesWithStruktur(true);
+      renderPejabatDropdowns();
+
+      const inputTujuanM = document.getElementById("input-tujuan");
+      if (inputTujuanM && (!inputTujuanM.value || inputTujuanM.value.includes("BANSER") || inputTujuanM.value.includes("PR GP Ansor"))) {
+        inputTujuanM.placeholder = "Ky. Nur Adib\nDi\nTempat";
+        inputTujuanM.value = "Ky. Nur Adib\nDi\nTempat";
+      }
+
+      renderTemplateButtons();
+      applyTemplate("SU"); // Default MDS RA: Surat Undangan + Daftar Hadir
+
+      const sifatContainer = document.getElementById("container-sifat-surat");
+      if (sifatContainer) sifatContainer.classList.remove("hidden");
+      const kopTeksEl = document.getElementById("print-kop-teks");
+      if (kopTeksEl) { kopTeksEl.classList.add("mds-mode"); kopTeksEl.classList.remove("banser-mode", "text-right"); }
+      const kopContainerEl = document.getElementById("print-kop-container");
+      if (kopContainerEl) { kopContainerEl.classList.add("mds-mode"); kopContainerEl.classList.remove("banser-mode"); }
+      const logoKananEl = document.getElementById("print-kop-logo-right");
+      if (logoKananEl) {
+        logoKananEl.classList.remove("hidden");
+        logoKananEl.innerHTML = `<div class="kop-logo">${getLogoHTML("rijalul")}</div><div class="kop-kode-wilayah text-[11px] font-bold text-transparent tracking-wider text-center mt-1 select-none">&nbsp;</div>`;
+      }
       const dividerEl = document.getElementById("print-kop-divider");
       if (dividerEl) dividerEl.classList.remove("hidden");
     } else {
-      // Styling Subtabs
       if (btnAnsor) {
         btnAnsor.className = "subtab-surat-btn active flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border-2 border-ansor bg-emerald-50 text-ansor shadow-xs";
       }
-      if (btnBanser) {
-        btnBanser.className = "subtab-surat-btn flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border border-slate-200 bg-white hover:bg-slate-50 text-slate-600";
-      }
-      // Sidebar Submenu
       if (sBtnAnsor) sBtnAnsor.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-white bg-emerald-800/70 border border-emerald-600/40 transition";
-      if (sBtnBanser) sBtnBanser.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-red-900/40 transition";
 
       // Form & Banner Setup Ansor
       if (bannerTitle) bannerTitle.textContent = "Generator Surat Resmi GP Ansor Ranting Jatinom";
@@ -1368,7 +1460,7 @@ document.addEventListener("DOMContentLoaded", () => {
         varTmpA.placeholder = "Musholla Baitur Muttaqin RT 02 / RW 01 Krajan Jatinom";
         varTmpA.value = "Musholla Baitur Muttaqin RT 02 / RW 01 Krajan Jatinom";
       }
-      if (inputTujuanA && (inputTujuanA.value.includes("BANSER") || !inputTujuanA.value)) {
+      if (inputTujuanA && (inputTujuanA.value.includes("BANSER") || inputTujuanA.value.includes("Ky. Nur Adib") || !inputTujuanA.value)) {
         inputTujuanA.placeholder = "Yth. Seluruh Sahabat Pengurus & Anggota PR GP Ansor Jatinom\nDi - Jatinom";
         inputTujuanA.value = "Yth. Seluruh Sahabat Pengurus & Anggota PR GP Ansor Jatinom\nDi - Jatinom";
       }
@@ -1380,9 +1472,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const sifatContainer = document.getElementById("container-sifat-surat");
       if (sifatContainer) sifatContainer.classList.remove("hidden");
       const kopTeksEl = document.getElementById("print-kop-teks");
-      if (kopTeksEl) { kopTeksEl.classList.remove("banser-mode"); kopTeksEl.classList.add("text-right"); }
+      if (kopTeksEl) { kopTeksEl.classList.remove("banser-mode", "mds-mode"); kopTeksEl.classList.add("text-right"); }
       const kopContainerEl = document.getElementById("print-kop-container");
-      if (kopContainerEl) kopContainerEl.classList.remove("banser-mode");
+      if (kopContainerEl) kopContainerEl.classList.remove("banser-mode", "mds-mode");
       const logoKananEl = document.getElementById("print-kop-logo-right");
       if (logoKananEl) { logoKananEl.classList.add("hidden"); logoKananEl.innerHTML = ""; }
       const dividerEl = document.getElementById("print-kop-divider");
@@ -1398,6 +1490,7 @@ document.addEventListener("DOMContentLoaded", () => {
     container.innerHTML = "";
 
     const isBanser = state.activeSubSurat === "banser";
+    const isMds = state.activeSubSurat === "mds";
     const templates = isBanser ? [
       { code: "SPH", label: "Perintah Harian", badge: "Utama" },
       { code: "ST",  label: "Surat Tugas", badge: "Utama" },
@@ -1411,6 +1504,12 @@ document.addEventListener("DOMContentLoaded", () => {
       { code: "STF", label: "Fasilitator", badge: "Pelatih" },
       { code: "BA",  label: "Berita Acara", badge: "Pam" },
       { code: "SPRI", label: "Rekom. Izin", badge: "Jalur" }
+    ] : isMds ? [
+      { code: "SU",  label: "Undangan", badge: "Utama" },
+      { code: "SR",  label: "Rutinan", badge: "Selapanan" },
+      { code: "SE",  label: "Edaran" },
+      { code: "ST",  label: "Tugas" },
+      { code: "Not", label: "Notulensi" }
     ] : [
       { code: "SU",  label: "Undangan" },
       { code: "SR",  label: "Rutin" },
@@ -1429,10 +1528,12 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.setAttribute("data-tpl", item.code);
       btn.className = `tpl-btn px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex flex-col items-center justify-center transition shadow-2xs relative`;
       
-      const badgeHTML = item.badge ? `<span class="text-[8px] bg-red-100 text-red-700 px-1 rounded absolute -top-1 -right-1 font-mono">${item.badge}</span>` : "";
+      const badgeBg = isMds ? "bg-blue-100 text-blue-800" : "bg-red-100 text-red-700";
+      const badgeHTML = item.badge ? `<span class="text-[8px] ${badgeBg} px-1 rounded absolute -top-1 -right-1 font-mono">${item.badge}</span>` : "";
+      const codeColor = isBanser ? "text-red-700" : isMds ? "text-blue-800" : "text-emerald-800";
       btn.innerHTML = `
         ${badgeHTML}
-        <span class="text-sm font-extrabold ${isBanser ? 'text-red-700' : 'text-emerald-800'}">${item.code}</span>
+        <span class="text-sm font-extrabold ${codeColor}">${item.code}</span>
         <span class="text-[10px] font-medium truncate w-full text-center">${item.label}</span>
       `;
 
@@ -1447,8 +1548,13 @@ document.addEventListener("DOMContentLoaded", () => {
   function applyTemplate(tplCode) {
     state.currentTemplate = tplCode;
     const isBanser = state.activeSubSurat === "banser";
-    const activeMap = isBanser ? (window.TEMPLATES_BANSER_MAP || TEMPLATES_BANSER_MAP) : (window.TEMPLATES_MAP || TEMPLATES_MAP);
-    const tpl = activeMap[tplCode] || (window.TEMPLATES_BANSER_MAP && window.TEMPLATES_BANSER_MAP[tplCode]) || (window.TEMPLATES_MAP && window.TEMPLATES_MAP[tplCode]);
+    const isMds = state.activeSubSurat === "mds";
+    const activeMap = isBanser
+      ? (window.TEMPLATES_BANSER_MAP || TEMPLATES_BANSER_MAP)
+      : isMds
+      ? (window.TEMPLATES_MDS_MAP || TEMPLATES_MDS_MAP)
+      : (window.TEMPLATES_MAP || TEMPLATES_MAP);
+    const tpl = activeMap[tplCode] || (window.TEMPLATES_MDS_MAP && window.TEMPLATES_MDS_MAP[tplCode]) || (window.TEMPLATES_BANSER_MAP && window.TEMPLATES_BANSER_MAP[tplCode]) || (window.TEMPLATES_MAP && window.TEMPLATES_MAP[tplCode]);
     if (!tpl) return;
 
     // Highlight button aktif
@@ -1456,9 +1562,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (container) {
       container.querySelectorAll(".tpl-btn").forEach((b) => {
         if (b.getAttribute("data-tpl") === tplCode) {
-          const activeBorder = isBanser ? "border-red-700" : "border-ansor";
-          const activeBg = isBanser ? "bg-red-50" : "bg-emerald-50";
-          const activeText = isBanser ? "text-red-800" : "text-ansor";
+          const activeBorder = isBanser ? "border-red-700" : isMds ? "border-blue-800" : "border-ansor";
+          const activeBg = isBanser ? "bg-red-50" : isMds ? "bg-blue-50" : "bg-emerald-50";
+          const activeText = isBanser ? "text-red-800" : isMds ? "text-blue-900" : "text-ansor";
           b.className = `tpl-btn active px-2.5 py-2 rounded-xl border-2 ${activeBorder} ${activeBg} ${activeText} font-bold text-xs flex flex-col items-center justify-center transition shadow-sm relative`;
         } else {
           b.className = `tpl-btn px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex flex-col items-center justify-center transition shadow-2xs relative`;
@@ -1477,6 +1583,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Event Listener Sub Menu Switchers
   document.getElementById("subtab-surat-ansor")?.addEventListener("click", () => setSubSurat("ansor"));
   document.getElementById("subtab-surat-banser")?.addEventListener("click", () => setSubSurat("banser"));
+  document.getElementById("subtab-surat-mds")?.addEventListener("click", () => setSubSurat("mds"));
   document.getElementById("sidebar-btn-surat-ansor")?.addEventListener("click", () => {
     switchTab("tab-surat");
     setSubSurat("ansor");
@@ -1485,6 +1592,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("sidebar-btn-surat-banser")?.addEventListener("click", () => {
     switchTab("tab-surat");
     setSubSurat("banser");
+    closeSidebar();
+  });
+  document.getElementById("sidebar-btn-surat-mds")?.addEventListener("click", () => {
+    switchTab("tab-surat");
+    setSubSurat("mds");
     closeSidebar();
   });
 
@@ -1709,8 +1821,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderEditorBody() {
     const isBanser = state.activeSubSurat === "banser";
-    const activeMap = isBanser ? (window.TEMPLATES_BANSER_MAP || TEMPLATES_BANSER_MAP) : (window.TEMPLATES_MAP || TEMPLATES_MAP);
-    const tpl = activeMap[state.currentTemplate] || (window.TEMPLATES_BANSER_MAP && window.TEMPLATES_BANSER_MAP[state.currentTemplate]) || (window.TEMPLATES_MAP && window.TEMPLATES_MAP[state.currentTemplate]);
+    const isMds = state.activeSubSurat === "mds";
+    const activeMap = isBanser
+      ? (window.TEMPLATES_BANSER_MAP || TEMPLATES_BANSER_MAP)
+      : isMds
+      ? (window.TEMPLATES_MDS_MAP || TEMPLATES_MDS_MAP)
+      : (window.TEMPLATES_MAP || TEMPLATES_MAP);
+    const tpl = activeMap[state.currentTemplate] || (window.TEMPLATES_MDS_MAP && window.TEMPLATES_MDS_MAP[state.currentTemplate]) || (window.TEMPLATES_BANSER_MAP && window.TEMPLATES_BANSER_MAP[state.currentTemplate]) || (window.TEMPLATES_MAP && window.TEMPLATES_MAP[state.currentTemplate]);
     if (!tpl) return;
     const editor = document.getElementById("editor-isi-surat");
     const inputIsi = document.getElementById("input-isi-surat");
@@ -1818,7 +1935,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const tglMasehi = tglMasehiInput ? getIndonesianDate(new Date(tglMasehiInput)) : getIndonesianDate(new Date());
     const tglHijri = document.getElementById("input-tgl-hijriah")?.value || document.getElementById("input-tgl-hijriyah")?.value || "14 Jumadil Ula 1448 H";
     const isBanserMode = state.activeSubSurat === "banser";
-    const defaultTujuan = isBanserMode ? "Seluruh Personel & Jajaran Satkorkel BANSER Jatinom" : "Seluruh Sahabat Pengurus & Anggota PR GP Ansor Jatinom";
+    const isMdsMode = state.activeSubSurat === "mds";
+    const defaultTujuan = isBanserMode
+      ? "Seluruh Personel & Jajaran Satkorkel BANSER Jatinom"
+      : isMdsMode
+      ? "Ky. Nur Adib\nDi\nTempat"
+      : "Seluruh Sahabat Pengurus & Anggota PR GP Ansor Jatinom";
     const tujuan = document.getElementById("input-tujuan")?.value || defaultTujuan;
     
     const isiHTML = document.getElementById("input-isi-surat")?.value || document.getElementById("editor-isi-surat")?.innerHTML || "";
@@ -1826,14 +1948,40 @@ document.addEventListener("DOMContentLoaded", () => {
     const sekretarisObj = getPejabatFromStruktur("ansor", "sekretaris");
     const kasatObj = getPejabatFromStruktur("banser", "kasat");
     const kasetmaObj = getPejabatFromStruktur("banser", "kasetma");
+    const ketuaMdsObj = getPejabatFromStruktur("rijalul", "ketua");
+    const sekMdsObj = getPejabatFromStruktur("rijalul", "sekretaris");
 
-    const defaultTtd1Nama = isBanserMode ? (kasatObj?.nama || state.settings.kasatkorkelNama || "SUBHAN MUBAROK") : (ketuaObj?.nama || state.settings.ketuaNama || "MUHAMMAD ZAINAL ARIFIN");
-    const defaultTtd1Jabatan = isBanserMode ? (kasatObj?.jabatan || "Kepala Satkorkel (Kasatkorkel)") : (ketuaObj?.jabatan || "Ketua Pimpinan Ranting");
-    const defaultTtd1Nia = isBanserMode ? (kasatObj?.nia ? (kasatObj.nia.startsWith("NIA") ? kasatObj.nia : "NIA: " + kasatObj.nia) : ("NIA: " + (state.settings.kasatkorkelNia || "11.07.02.003"))) : (ketuaObj?.nia ? (ketuaObj.nia.startsWith("NIA") ? ketuaObj.nia : "NIA: " + ketuaObj.nia) : ("NIA: " + (state.settings.ketuaNia || "11.07.02.001")));
+    const defaultTtd1Nama = isBanserMode
+      ? (kasatObj?.nama || state.settings.kasatkorkelNama || "SUBHAN MUBAROK")
+      : isMdsMode
+      ? (ketuaMdsObj?.nama || state.settings.ketuaMdsNama || "M. Yusuf Asyaghofi")
+      : (ketuaObj?.nama || state.settings.ketuaNama || "MUHAMMAD ZAINAL ARIFIN");
+    const defaultTtd1Jabatan = isBanserMode
+      ? (kasatObj?.jabatan || "Kepala Satkorkel (Kasatkorkel)")
+      : isMdsMode
+      ? (ketuaMdsObj?.jabatan || "Ketua")
+      : (ketuaObj?.jabatan || "Ketua Pimpinan Ranting");
+    const defaultTtd1Nia = isBanserMode
+      ? (kasatObj?.nia ? (kasatObj.nia.startsWith("NIA") ? kasatObj.nia : "NIA: " + kasatObj.nia) : ("NIA: " + (state.settings.kasatkorkelNia || "11.07.02.003")))
+      : isMdsMode
+      ? ""
+      : (ketuaObj?.nia ? (ketuaObj.nia.startsWith("NIA") ? ketuaObj.nia : "NIA: " + ketuaObj.nia) : ("NIA: " + (state.settings.ketuaNia || "11.07.02.001")));
 
-    const defaultTtd2Nama = isBanserMode ? (kasetmaObj?.nama || state.settings.kasetmaNama || "BAMBANG TRI SUTRISNO") : (sekretarisObj?.nama || state.settings.sekretarisNama || "AHMAD NUR SHOLIHIN");
-    const defaultTtd2Jabatan = isBanserMode ? (kasetmaObj?.jabatan || "Kepala Sekretariat Markas (Kasetma)") : (sekretarisObj?.jabatan || "Sekretaris");
-    const defaultTtd2Nia = isBanserMode ? (kasetmaObj?.nia ? (kasetmaObj.nia.startsWith("NIA") ? kasetmaObj.nia : "NIA: " + kasetmaObj.nia) : ("NIA: " + (state.settings.kasetmaNia || "11.07.02.005"))) : (sekretarisObj?.nia ? (sekretarisObj.nia.startsWith("NIA") ? sekretarisObj.nia : "NIA: " + sekretarisObj.nia) : ("NIA: " + (state.settings.sekretarisNia || "11.07.02.002")));
+    const defaultTtd2Nama = isBanserMode
+      ? (kasetmaObj?.nama || state.settings.kasetmaNama || "BAMBANG TRI SUTRISNO")
+      : isMdsMode
+      ? (sekMdsObj?.nama || "Mahmud Awaludin")
+      : (sekretarisObj?.nama || state.settings.sekretarisNama || "AHMAD NUR SHOLIHIN");
+    const defaultTtd2Jabatan = isBanserMode
+      ? (kasetmaObj?.jabatan || "Kepala Sekretariat Markas (Kasetma)")
+      : isMdsMode
+      ? (sekMdsObj?.jabatan || "Sekretaris")
+      : (sekretarisObj?.jabatan || "Sekretaris");
+    const defaultTtd2Nia = isBanserMode
+      ? (kasetmaObj?.nia ? (kasetmaObj.nia.startsWith("NIA") ? kasetmaObj.nia : "NIA: " + kasetmaObj.nia) : ("NIA: " + (state.settings.kasetmaNia || "11.07.02.005")))
+      : isMdsMode
+      ? ""
+      : (sekretarisObj?.nia ? (sekretarisObj.nia.startsWith("NIA") ? sekretarisObj.nia : "NIA: " + sekretarisObj.nia) : ("NIA: " + (state.settings.sekretarisNia || "11.07.02.002")));
 
     const ttd1Nama = document.getElementById("setting-ttd1-nama")?.value || defaultTtd1Nama;
     const ttd1Jabatan = document.getElementById("setting-ttd1-jabatan")?.value || defaultTtd1Jabatan;
@@ -1908,11 +2056,11 @@ document.addEventListener("DOMContentLoaded", () => {
       logoKanan.classList.add("hidden");
     }
     if (kopTeksEl) {
-      kopTeksEl.classList.remove("banser-mode");
+      kopTeksEl.classList.remove("banser-mode", "mds-mode");
       kopTeksEl.classList.add("text-right");
     }
     if (kopContainerEl) {
-      kopContainerEl.classList.remove("banser-mode");
+      kopContainerEl.classList.remove("banser-mode", "mds-mode");
     }
     if (dividerEl) {
       dividerEl.classList.add("hidden");
@@ -1926,6 +2074,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const isBanser = state.activeSubSurat === "banser" || kopLembaga === "banser";
+    const isMds = state.activeSubSurat === "mds" || kopLembaga === "rijalul";
 
     if (isBanser) {
       if (logoKiri) logoKiri.innerHTML = getLogoHTML("banser");
@@ -1956,16 +2105,29 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       // Tampilkan garis divider Banser
       if (dividerEl) dividerEl.classList.remove("hidden");
-    } else if (kopLembaga === "rijalul") {
-      if (kopTitle) kopTitle.style.color = "";
-      if (logoKiri) logoKiri.innerHTML = getLogoHTML("rijalul");
-      if (kopSubhead) kopSubhead.textContent = "PIMPINAN RANTING";
-      if (kopTitle) kopTitle.textContent = "MDS RIJALUL ANSOR JATINOM";
-      if (kopUnit) kopUnit.textContent = "DESA JATINOM KECAMATAN KANIGORO";
-      if (ttdHeading) {
-        ttdHeading.className = "text-center font-bold mb-4 uppercase tracking-wider text-slate-800";
-        ttdHeading.innerHTML = "MAJELIS DZIKIR DAN SHOLAWAT RIJALUL ANSOR";
+    } else if (isMds) {
+      if (logoKiri) logoKiri.innerHTML = getLogoHTML("ansor");
+      if (logoKanan) {
+        logoKanan.classList.remove("hidden");
+        logoKanan.innerHTML = `<div class="kop-logo">${getLogoHTML("rijalul")}</div><div class="kop-kode-wilayah text-[11px] font-bold text-transparent tracking-wider text-center mt-1 select-none">&nbsp;</div>`;
       }
+      if (kopTeksEl) { kopTeksEl.classList.add("mds-mode"); kopTeksEl.classList.remove("text-right"); }
+      if (kopContainerEl) kopContainerEl.classList.add("mds-mode");
+      if (kopSubhead) kopSubhead.textContent = "PIMPINAN RANTING";
+      if (kopTitle) {
+        kopTitle.textContent = "MAJELIS DZIKIR DAN SHOLAWAT RIJALUL ANSOR";
+        kopTitle.style.color = "#00875a";
+      }
+      if (kopUnit) kopUnit.textContent = "DESA JATINOM";
+      if (elPrintAlamat) {
+        const prefix = alamatKop.toLowerCase().includes("sekretariat") ? "" : "Sekretariat: ";
+        elPrintAlamat.textContent = prefix + alamatKop;
+      }
+      if (ttdHeading) {
+        ttdHeading.className = "text-center font-bold mb-3 tracking-wider text-slate-800 leading-snug";
+        ttdHeading.innerHTML = `<div class="font-normal">PIMPINAN RANTING</div><div>MAJELIS DZIKIR DAN SHOLAWAT RIJALUL ANSOR</div><div>DESA JATINOM</div>`;
+      }
+      if (dividerEl) dividerEl.classList.remove("hidden");
     } else if (kopLembaga === "siber") {
       if (kopTitle) kopTitle.style.color = "";
       if (logoKiri) logoKiri.innerHTML = getLogoHTML("siber");
@@ -2000,7 +2162,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (imgTtd1) imgTtd1.innerHTML = getSignatureOrStampHTML("ttdKasatkorkel", "ttdKasatkorkel");
         if (imgTtd2) imgTtd2.innerHTML = getSignatureOrStampHTML("ttdKasetma", "ttdKasetma");
         if (imgStempel) imgStempel.innerHTML = getSignatureOrStampHTML("stempelBanser", "stempelBanser");
-      } else if (kopLembaga === "rijalul") {
+      } else if (isMds) {
         if (imgTtd1) imgTtd1.innerHTML = getSignatureOrStampHTML("ttdMds", "ttdKetua");
         if (imgTtd2) imgTtd2.innerHTML = getSignatureOrStampHTML("ttdSekretarisMds", "ttdSekretaris");
         if (imgStempel) imgStempel.innerHTML = getSignatureOrStampHTML("stempelMds", "stempelRijalul");
@@ -2014,6 +2176,68 @@ document.addEventListener("DOMContentLoaded", () => {
       if (imgTtd1) imgTtd1.innerHTML = "";
       if (imgTtd2) imgTtd2.innerHTML = "";
       if (imgStempel) imgStempel.innerHTML = "";
+    }
+
+    // Khusus MDS RA: Blok "Mengetahui Ketua GP Ansor", sembunyikan NIA, & Halaman 2 Daftar Hadir
+    const elMengetahui = document.getElementById("print-ttd-mengetahui-ansor");
+    const elPage2DH = document.getElementById("print-page-2-daftar-hadir");
+    if (elPrintTtd1Nia) elPrintTtd1Nia.classList.toggle("hidden", isMds);
+    if (elPrintTtd2Nia) elPrintTtd2Nia.classList.toggle("hidden", isMds);
+
+    if (isMds) {
+      if (elMengetahui) {
+        elMengetahui.classList.remove("hidden");
+        const namaKetuaAnsorEl = document.getElementById("print-ttd-mengetahui-nama");
+        const imgTtdMengetahui = document.getElementById("print-img-ttd-mengetahui");
+        const imgStempelMengetahui = document.getElementById("print-img-stempel-mengetahui");
+        if (namaKetuaAnsorEl) namaKetuaAnsorEl.textContent = ketuaObj?.nama || state.settings.ketuaNama || "M. Nailul Author";
+        if (imgTtdMengetahui) imgTtdMengetahui.innerHTML = isSematkan ? getSignatureOrStampHTML("ttdKetua", "ttdKetua") : "";
+        if (imgStempelMengetahui) imgStempelMengetahui.innerHTML = isSematkan ? getSignatureOrStampHTML("stempelAnsor", "stempelAnsor") : "";
+      }
+
+      if (elPage2DH) {
+        elPage2DH.classList.remove("hidden");
+        const dhKop = document.getElementById("print-daftar-hadir-kop");
+        if (dhKop && kopContainerEl) {
+          dhKop.innerHTML = kopContainerEl.outerHTML + (dividerEl ? dividerEl.outerHTML : "");
+          dhKop.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+        }
+        const dyn = getDynamicValues();
+        const dhTempat = document.getElementById("dh-tempat");
+        const dhHari = document.getElementById("dh-hari-tgl");
+        const dhWaktu = document.getElementById("dh-waktu");
+        const dhAcara = document.getElementById("dh-acara");
+        if (dhTempat) dhTempat.textContent = dyn.tempat || "-";
+        if (dhHari) dhHari.textContent = dyn.hariTanggal || "-";
+        if (dhWaktu) dhWaktu.textContent = dyn.waktu || "-";
+        if (dhAcara) dhAcara.textContent = dyn.acara || perihal || "-";
+
+        const tbodyDH = document.getElementById("tbody-print-daftar-hadir");
+        if (tbodyDH) {
+          const pengurus = state.pengurusList && state.pengurusList.length > 0 ? state.pengurusList : AnsorStore.getPengurus();
+          const totalRows = Math.max(34, pengurus.length);
+          let rowsHtml = "";
+          for (let i = 0; i < totalRows; i++) {
+            const no = i + 1;
+            const p = pengurus[i];
+            const isOdd = no % 2 === 1;
+            rowsHtml += `
+              <tr>
+                <td class="border border-slate-900 text-center py-0.5 px-1">${no}</td>
+                <td class="border border-slate-900 py-0.5 px-2 font-medium">${p ? p.nama : "&nbsp;"}</td>
+                <td class="border border-slate-900 py-0.5 px-2">${p ? p.jabatan : "&nbsp;"}</td>
+                <td class="border border-slate-900 py-0.5 px-2">&nbsp;</td>
+                <td class="border border-slate-900 py-0.5 px-1.5 w-20 text-[9.5px] align-top">${isOdd ? no : "&nbsp;"}</td>
+                <td class="border border-slate-900 py-0.5 px-1.5 w-20 text-[9.5px] align-top">${!isOdd ? no : "&nbsp;"}</td>
+              </tr>
+            `;
+          }
+          tbodyDH.innerHTML = rowsHtml;
+        }
+      }
+    } else {
+      if (elMengetahui) elMengetahui.classList.add("hidden");
+      if (elPage2DH) elPage2DH.classList.add("hidden");
     }
 
     modalPreview?.classList.remove("hidden");
@@ -2035,8 +2259,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // Mode Cetak: Atur kelas single-page A4 vs multi-page SK
     const printArea = document.getElementById("print-area-surat");
     if (printArea) {
-      if (currentTpl === "SK" && !isBanser) {
-        // Surat Keputusan (SK) Ansor: Multi-page / dinamis disesuaikan dengan isinya
+      if ((currentTpl === "SK" && !isBanser) || isMds) {
+        // Surat Keputusan (SK) Ansor & E-Surat MDS RA (Surat + Lampiran Daftar Hadir): Multi-page
         printArea.classList.remove("print-exact-single-page");
         printArea.classList.add("print-multi-page");
         document.body.classList.remove("mode-print-single-page");
@@ -2068,10 +2292,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     document.body.classList.add("printing-surat");
     const isBanser = state.activeSubSurat === "banser";
+    const isMds = state.activeSubSurat === "mds";
     const currentTpl = (state.currentTemplate || "").toUpperCase();
     const printArea = document.getElementById("print-area-surat");
 
-    if (currentTpl === "SK" && !isBanser) {
+    if ((currentTpl === "SK" && !isBanser) || isMds) {
       document.body.classList.remove("mode-print-single-page");
       document.body.classList.add("mode-print-multi-page");
       if (printArea) {

@@ -638,6 +638,50 @@ body.viewing-app #view-landing-page {
   display: none !important;
 }
 
+/* Styling KOP MDS Rijalul Ansor (Rata Tengah, Logo Ansor Kiri, Logo Rijalul Ansor Kanan) */
+.kop-teks.mds-mode {
+  text-align: center !important;
+  padding: 0 12px !important;
+}
+
+.kop-teks.mds-mode h1 {
+  font-family: 'Times New Roman', Georgia, serif !important;
+  font-size: 13pt !important;
+  font-weight: 800 !important;
+  color: #000000 !important;
+  margin: 0 !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+.kop-teks.mds-mode h2 {
+  font-family: 'Times New Roman', Georgia, serif !important;
+  font-size: 13.5pt !important;
+  font-weight: 900 !important;
+  color: #00875a !important;
+  margin: 1px 0 !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+.kop-teks.mds-mode h3 {
+  font-family: 'Times New Roman', Georgia, serif !important;
+  font-size: 12.5pt !important;
+  font-weight: 800 !important;
+  color: #000000 !important;
+  margin: 0 !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+.kop-teks.mds-mode p {
+  font-family: 'Times New Roman', Georgia, serif !important;
+  font-size: 9pt !important;
+  color: #000000 !important;
+  margin-top: 3px !important;
+  line-height: 1.25 !important;
+}
+
 .kop-logo-box {
   display: flex;
   flex-direction: column;
@@ -1425,6 +1469,57 @@ body.viewing-app #view-landing-page {
     max-height: none !important;
     overflow: visible !important;
     min-height: 0 !important;
+  }
+
+  /* ============================================================
+   * KOP & LAMPIRAN DAFTAR HADIR MDS RIJALUL ANSOR (HALAMAN 2)
+   * ============================================================ */
+  .kop-teks.mds-mode {
+    text-align: center !important;
+    padding: 0 8pt !important;
+  }
+  .kop-teks.mds-mode h1 {
+    font-size: 11pt !important;
+    color: #000000 !important;
+    line-height: 1.15 !important;
+  }
+  .kop-teks.mds-mode h2 {
+    font-size: 11.5pt !important;
+    color: #00875a !important;
+    line-height: 1.15 !important;
+  }
+  .kop-teks.mds-mode h3 {
+    font-size: 10.5pt !important;
+    color: #000000 !important;
+    line-height: 1.15 !important;
+  }
+  .kop-teks.mds-mode p {
+    font-size: 8pt !important;
+    color: #000000 !important;
+    margin-top: 2pt !important;
+  }
+
+  #print-kop-container.mds-mode {
+    border-bottom: none !important;
+    padding-bottom: 1pt !important;
+    margin-bottom: 0 !important;
+  }
+
+  .mds-daftar-hadir-page {
+    page-break-before: always !important;
+    break-before: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .mds-dh-table {
+    font-size: 8.5pt !important;
+    line-height: 1.15 !important;
+  }
+  .mds-dh-table th,
+  .mds-dh-table td {
+    padding: 2pt 4pt !important;
+    border: 0.75pt solid #000000 !important;
   }
 }
 /* Animations */

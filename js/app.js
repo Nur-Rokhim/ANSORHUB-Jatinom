@@ -892,6 +892,93 @@ const TEMPLATES_BANSER_MAP = {
   }
 };
 
+// --- TEMPLATES CONTENT GENERATOR MDS RIJALUL ANSOR (DESA JATINOM) ---
+const TEMPLATES_MDS_MAP = {
+  SU: {
+    nama: "Surat Undangan",
+    kode: "SU",
+    defaultPerihal: "Undangan",
+    generateBody: (d) => `
+<p><strong><em>Assalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong><br><strong><em>Bismillahirrohmanirrohim</em></strong></p>
+<p>Salam silaturrohim kami sampaikan teriring do’a dan harapan semoga kita senantiasa tetap dalam limpahan Rahmat, Taufiq serta Hidayah dari Allah SWT. Amin.</p>
+<p>Sehubungan dengan akan diadakannya rutinan <strong>${d.rutinan || "Majelis Dzikir dan Sholawat Rijalul Ansor PAC Kanigoro"}</strong>, kami mengharap Kehadiran Saudara/Bapak pada:</p>
+<table style="width: 100%; margin: 6px 0 8px 20px; border-collapse: collapse;">
+  <tr><td style="width: 130px; vertical-align: top;">Hari, tanggal</td><td style="width: 15px; vertical-align: top;">:</td><td>${d.hariTanggal || "Juma'at, 06 Januari 2023"}</td></tr>
+  <tr><td style="vertical-align: top;">Waktu</td><td style="vertical-align: top;">:</td><td>Pukul ${d.waktu || "19.00 WIB s.d Selesai"}</td></tr>
+  <tr><td style="vertical-align: top;">Tempat</td><td style="vertical-align: top;">:</td><td>${d.tempat || "PP. Maftahul Ulum Jatinom Kec. Kanigoro Kab. Blitar"}</td></tr>
+  <tr><td style="vertical-align: top;">Acara</td><td style="vertical-align: top;">:</td><td>${d.acara || "MDS Rijalul Ansor PAC Kanigoro"}</td></tr>
+</table>
+<p>Demikian undangan ini kami buat, atas kehadirannya kami sampaikan terima kasih.</p>
+<p><strong><em>Wallahul Muwaffiq ila Aqwamith Thoriq</em></strong><br><strong><em>Wassalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong></p>
+`
+  },
+  SR: {
+    nama: "Surat Rutinan Selapanan",
+    kode: "SR",
+    defaultPerihal: "Undangan Rutinan Selapanan MDS Rijalul Ansor",
+    generateBody: (d) => `
+<p><strong><em>Assalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong><br><strong><em>Bismillahirrohmanirrohim</em></strong></p>
+<p>Salam silaturrohim kami sampaikan teriring do’a dan harapan semoga kita senantiasa tetap dalam limpahan Rahmat, Taufiq serta Hidayah dari Allah SWT. Amin.</p>
+<p>Dalam rangka menjaga istiqomah amaliyah Ahlussunnah Wal Jama’ah An-Nahdliyyah, kami mengharap kehadiran Sahabat dalam kegiatan Rutinan Selapanan MDS Rijalul Ansor Ranting Jatinom pada:</p>
+<table style="width: 100%; margin: 6px 0 8px 20px; border-collapse: collapse;">
+  <tr><td style="width: 130px; vertical-align: top;">Hari, tanggal</td><td style="width: 15px; vertical-align: top;">:</td><td>${d.hariTanggal || "Sabtu Malam Ahad Pon, 14 November 2026"}</td></tr>
+  <tr><td style="vertical-align: top;">Waktu</td><td style="vertical-align: top;">:</td><td>Pukul ${d.waktu || "19.30 WIB (Ba'da Isya) s.d Selesai"}</td></tr>
+  <tr><td style="vertical-align: top;">Tempat</td><td style="vertical-align: top;">:</td><td>${d.tempat || "Musholla Baitur Muttaqin Desa Jatinom"}</td></tr>
+  <tr><td style="vertical-align: top;">Acara</td><td style="vertical-align: top;">:</td><td>${d.acara || "Pembacaan Maulid Diba', Istighotsah, Yasin Tahlil & Kajian Aswaja"}</td></tr>
+</table>
+<p>Demikian undangan ini kami buat, atas kehadirannya kami sampaikan terima kasih.</p>
+<p><strong><em>Wallahul Muwaffiq ila Aqwamith Thoriq</em></strong><br><strong><em>Wassalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong></p>
+`
+  },
+  SE: {
+    nama: "Surat Edaran",
+    kode: "SE",
+    defaultPerihal: "Edaran Amaliyah dan Kegiatan MDS Rijalul Ansor",
+    generateBody: (d) => `
+<p><strong><em>Assalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong><br><strong><em>Bismillahirrohmanirrohim</em></strong></p>
+<p>Salam silaturrohim kami sampaikan teriring do’a semoga kita senantiasa dalam lindungan Allah SWT.</p>
+<p>Berdasarkan hasil musyawarah Pengurus Majelis Dzikir dan Sholawat Rijalul Ansor Pimpinan Ranting GP Ansor Desa Jatinom, bersama ini kami sampaikan maklumat/edaran terkait pelaksanaan kegiatan keagamaan:</p>
+<p style="margin-left: 20px;"><strong>${d.isiEdaran || "Mengajak seluruh kader Ansor dan Banser Desa Jatinom untuk menyemarakkan majelis dzikir, pembacaan shalawat Nabi, serta istighotsah rutin ranting."}</strong></p>
+<p>Demikian surat edaran ini disampaikan untuk menjadi perhatian dan dilaksanakan bersama.</p>
+<p><strong><em>Wallahul Muwaffiq ila Aqwamith Thoriq</em></strong><br><strong><em>Wassalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong></p>
+`
+  },
+  ST: {
+    nama: "Surat Tugas Petugas",
+    kode: "ST",
+    defaultPerihal: "Surat Tugas Petugas Majelis Dzikir & Sholawat",
+    generateBody: (d) => `
+<p><strong><em>Assalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong><br><strong><em>Bismillahirrohmanirrohim</em></strong></p>
+<p>Pimpinan Ranting Majelis Dzikir dan Sholawat Rijalul Ansor Desa Jatinom menugaskan kepada Sahabat:</p>
+<table style="width: 100%; margin: 6px 0 8px 20px; border-collapse: collapse;">
+  <tr><td style="width: 130px; vertical-align: top;">Nama Petugas</td><td style="width: 15px; vertical-align: top;">:</td><td><strong>${d.namaKader || "Sahabat Pengurus MDS Rijalul Ansor"}</strong></td></tr>
+  <tr><td style="vertical-align: top;">Tugas / Amanah</td><td style="vertical-align: top;">:</td><td>${d.keperluan || "Imam Tahlil / Pembaca Maulid Diba' / Hadrah"}</td></tr>
+  <tr><td style="vertical-align: top;">Hari, tanggal</td><td style="vertical-align: top;">:</td><td>${d.hariTanggal || "Juma'at, 06 Januari 2023"}</td></tr>
+  <tr><td style="vertical-align: top;">Tempat</td><td style="vertical-align: top;">:</td><td>${d.tempat || "Desa Jatinom Kec. Kanigoro Kab. Blitar"}</td></tr>
+</table>
+<p>Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh keikhlasan dan tanggung jawab.</p>
+<p><strong><em>Wallahul Muwaffiq ila Aqwamith Thoriq</em></strong><br><strong><em>Wassalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong></p>
+`
+  },
+  Not: {
+    nama: "Notulensi Rapat",
+    kode: "Not",
+    defaultPerihal: "Notulensi Rapat Koordinasi MDS Rijalul Ansor",
+    generateBody: (d) => `
+<p><strong><em>Assalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong><br><strong><em>Bismillahirrohmanirrohim</em></strong></p>
+<p>Berikut adalah catatan hasil rapat Majelis Dzikir dan Sholawat Rijalul Ansor Desa Jatinom:</p>
+<table style="width: 100%; margin: 6px 0 8px 20px; border-collapse: collapse;">
+  <tr><td style="width: 130px; vertical-align: top;">Hari, tanggal</td><td style="width: 15px; vertical-align: top;">:</td><td>${d.hariTanggal || "Sabtu, 14 November 2026"}</td></tr>
+  <tr><td style="vertical-align: top;">Tempat</td><td style="vertical-align: top;">:</td><td>${d.tempat || "Sekretariat PR GP Ansor Jatinom"}</td></tr>
+  <tr><td style="vertical-align: top;">Agenda</td><td style="vertical-align: top;">:</td><td>${d.acara || "Penjadwalan Rutinan & Majelis Sholawat"}</td></tr>
+</table>
+<p><strong>Hasil Keputusan Rapat:</strong></p>
+<p style="margin-left: 20px;">${d.keputusan || "1. Jadwal rutinan MDS Rijalul Ansor dilaksanakan bergilir di setiap Dusun Desa Jatinom.<br>2. Pengurus menyiapkan daftar hadir serta petugas maulid dan konsumsi."}</p>
+<p><strong><em>Wallahul Muwaffiq ila Aqwamith Thoriq</em></strong><br><strong><em>Wassalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong></p>
+`
+  }
+};
+
 // Expose state and helper functions to global window
 window.AnsorStore = AnsorStore;
 window.ROMAN_MONTHS = ROMAN_MONTHS;
@@ -899,5 +986,6 @@ window.getHijriDate = getHijriDate;
 window.getIndonesianDate = getIndonesianDate;
 window.TEMPLATES_MAP = TEMPLATES_MAP;
 window.TEMPLATES_BANSER_MAP = TEMPLATES_BANSER_MAP;
+window.TEMPLATES_MDS_MAP = TEMPLATES_MDS_MAP;
 window.INITIAL_KEUANGAN = INITIAL_KEUANGAN;
 
