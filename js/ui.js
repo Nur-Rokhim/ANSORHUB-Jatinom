@@ -1062,8 +1062,8 @@ document.addEventListener("DOMContentLoaded", () => {
       // Format Banser: No/SKK-(JenisSurat)/Bulan(Romawi)/Tahun
       return `${noUrut}/SKK-${jenisSurat}/${bulanRomawi}/${tahun}`;
     } else if (isMds) {
-      // Format MDS RA: No/PR-XII-22-07-02/MDS-RA/JenisSurat-Sifat/Bulan/Tahun
-      const kodeWilayah = document.getElementById("input-kode-wilayah")?.value.trim() || "PR-XII-22-07-02";
+      // Format MDS RA: No/PR-XII-11-07-02/MDS-RA/JenisSurat-Sifat/Bulan/Tahun
+      const kodeWilayah = document.getElementById("input-kode-wilayah")?.value.trim() || "PR-XII-11-07-02";
       const sifatSurat = document.getElementById("input-sifat-surat")?.value || "02";
       return `${noUrut}/${kodeWilayah}/MDS-RA/${jenisSurat}-${sifatSurat}/${bulanRomawi}/${tahun}`;
     } else {
@@ -1389,10 +1389,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Form & Banner Setup MDS RA
       if (bannerTitle) bannerTitle.textContent = "Generator Surat Resmi Majelis Dzikir & Sholawat Rijalul Ansor (MDS RA) Desa Jatinom";
-      if (bannerFormat) bannerFormat.textContent = "[No]/PR-XII-22-07-02/MDS-RA/[Jenis]-[Sifat]/[Bulan]/[Tahun]";
+      if (bannerFormat) bannerFormat.textContent = "[No]/PR-XII-11-07-02/MDS-RA/[Jenis]-[Sifat]/[Bulan]/[Tahun]";
       if (bannerIcon) bannerIcon.className = "fa-solid fa-book-quran text-blue-800";
       if (tplLabel) tplLabel.textContent = "1. Pilih Jenis Surat Resmi MDS Rijalul Ansor (+ Lampiran Daftar Hadir):";
-      if (kodeWilInput) kodeWilInput.value = "PR-XII-22-07-02";
+      if (kodeWilInput) kodeWilInput.value = "PR-XII-11-07-02";
       if (kopLembagaSelect) kopLembagaSelect.value = "rijalul";
 
       // Penandatangan MDS RA (Ketua MDS di kiri, Sekretaris MDS di kanan, Mengetahui Ketua GP Ansor di bawah)
