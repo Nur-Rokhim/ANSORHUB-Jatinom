@@ -1324,6 +1324,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (sBtnBanser) sBtnBanser.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-red-900/40 transition";
     if (sBtnMds) sBtnMds.className = "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between text-slate-300 hover:text-white hover:bg-blue-900/40 transition";
 
+    const mdsInputsBox = document.getElementById("container-mds-inputs");
+    if (mdsInputsBox) {
+      if (subType === "mds") mdsInputsBox.classList.remove("hidden");
+      else mdsInputsBox.classList.add("hidden");
+    }
+
     if (subType === "banser") {
       if (btnBanser) {
         btnBanser.className = "subtab-surat-btn active flex-1 w-full sm:w-auto py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition border-2 border-red-700 bg-red-50 text-red-800 shadow-xs";
@@ -1688,8 +1694,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const dynHari = document.getElementById("dyn-hari-tgl")?.value?.trim();
     const dynWkt = document.getElementById("dyn-waktu")?.value?.trim();
     const dynTmp = document.getElementById("dyn-tempat")?.value?.trim();
-    const dynAcara = document.getElementById("dyn-acara")?.value?.trim();
-    const dynRutinan = document.getElementById("dyn-rutinan")?.value?.trim();
+    const dynAcara = document.getElementById("var-mds-acara")?.value?.trim() || document.getElementById("dyn-acara")?.value?.trim();
+    const dynRutinan = document.getElementById("var-mds-rutinan")?.value?.trim() || document.getElementById("dyn-rutinan")?.value?.trim();
 
     const varHari = dynHari || document.getElementById("var-hari-tanggal")?.value?.trim();
     const varWkt = dynWkt || document.getElementById("var-waktu")?.value?.trim();
@@ -1873,6 +1879,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const el = document.getElementById(id);
     if (el) el.addEventListener("input", refreshNomorSuratDisplay);
     if (el) el.addEventListener("change", refreshNomorSuratDisplay);
+  });
+
+  ["var-mds-rutinan", "var-mds-acara"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", () => {
+      if (state.activeSubSurat === "mds") renderEditorBody();
+    });
   });
 
   document.getElementById("btn-reset-isi")?.addEventListener("click", renderEditorBody);
