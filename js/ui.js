@@ -1108,9 +1108,9 @@ document.addEventListener("DOMContentLoaded", () => {
         return (
           mdsList.find((p) => {
             const j = norm(p.jabatan);
-            return j.includes("ketua") && !j.includes("wakil");
+            return j.includes("ketua") && !j.includes("wakil") && !j.includes("penasehat") && !j.includes("dewan");
           }) ||
-          mdsList.find((p) => norm(p.jabatan).includes("ketua")) ||
+          mdsList.find((p) => norm(p.jabatan).includes("ketua") && !norm(p.jabatan).includes("wakil")) ||
           mdsList[0] ||
           null
         );
@@ -1121,19 +1121,22 @@ document.addEventListener("DOMContentLoaded", () => {
             return j.includes("sekretar") && !j.includes("wakil");
           }) ||
           mdsList.find((p) => norm(p.jabatan).includes("sekretar")) ||
-          mdsList[1] ||
           null
         );
       }
     } else {
-      const ansorList = list.filter((p) => !norm(p.lembaga).includes("banser") && !norm(p.lembaga).includes("rijalul"));
+      const ansorList = list.filter((p) => !norm(p.lembaga).includes("banser") && !norm(p.lembaga).includes("rijalul") && !norm(p.lembaga).includes("penasehat"));
       if (roleType === "ketua" || roleType === "pimpinan") {
         return (
           ansorList.find((p) => {
             const j = norm(p.jabatan);
-            return j.includes("ketua") && !j.includes("wakil");
+            return j.includes("ketua") && !j.includes("wakil") && !j.includes("penasehat") && !j.includes("dewan") && !j.includes("pembina") && !j.includes("biro");
           }) ||
-          ansorList.find((p) => norm(p.jabatan).includes("ketua")) ||
+          ansorList.find((p) => {
+            const j = norm(p.jabatan);
+            return j.includes("ketua") && !j.includes("wakil") && !j.includes("penasehat") && !j.includes("dewan");
+          }) ||
+          ansorList.find((p) => norm(p.jabatan).includes("ketua") && !norm(p.jabatan).includes("wakil")) ||
           ansorList[0] ||
           null
         );
@@ -1141,10 +1144,9 @@ document.addEventListener("DOMContentLoaded", () => {
         return (
           ansorList.find((p) => {
             const j = norm(p.jabatan);
-            return j.includes("sekretar") && !j.includes("wakil");
+            return j.includes("sekretar") && !j.includes("wakil") && !j.includes("penasehat") && !j.includes("dewan");
           }) ||
           ansorList.find((p) => norm(p.jabatan).includes("sekretar")) ||
-          ansorList[1] ||
           null
         );
       }
