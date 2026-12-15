@@ -1607,12 +1607,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let fields = [];
     if (tplCode === "SU" || tplCode === "SR") {
-      fields = [
-        { id: "dyn-hari-tgl", label: "Hari & Tanggal Pelaksanaan", placeholder: "Sabtu Malam Ahad Pon, 14 November 2026", default: "Sabtu Malam Ahad Pon, 14 November 2026" },
-        { id: "dyn-waktu", label: "Waktu Kegiatan", placeholder: "19.30 WIB (Ba'da Isya) s.d Selesai", default: "19.30 WIB (Ba'da Isya) s.d Selesai" },
-        { id: "dyn-tempat", label: "Tempat / Lokasi", placeholder: "Musholla Baitur Muttaqin RT 02 / RW 01 Krajan", default: "Musholla Baitur Muttaqin RT 02 / RW 01 Krajan" },
-        { id: "dyn-acara", label: "Rangkaian Acara", placeholder: "Pembacaan Maulid Diba', Yasin Tahlil, & Pleno", default: "Pembacaan Maulid Diba', Yasin Tahlil, & Pleno" }
-      ];
+      if (state.activeSubSurat === "mds") {
+        fields = [
+          { id: "dyn-rutinan", label: "Nama Rutinan / Kegiatan (Kalimat Pembuka)", placeholder: "Majelis Dzikir dan Sholawat Rijalul Ansor PAC Kanigoro", default: "Majelis Dzikir dan Sholawat Rijalul Ansor PAC Kanigoro" },
+          { id: "dyn-hari-tgl", label: "Hari & Tanggal Pelaksanaan", placeholder: "Juma'at, 06 Januari 2023", default: "Juma'at, 06 Januari 2023" },
+          { id: "dyn-waktu", label: "Waktu Kegiatan", placeholder: "19.00 WIB s.d Selesai", default: "19.00 WIB s.d Selesai" },
+          { id: "dyn-tempat", label: "Tempat / Lokasi", placeholder: "PP. Maftahul Ulum Jatinom Kec. Kanigoro Kab. Blitar", default: "PP. Maftahul Ulum Jatinom Kec. Kanigoro Kab. Blitar" },
+          { id: "dyn-acara", label: "Tujuan / Nama Acara", placeholder: "MDS Rijalul Ansor PAC Kanigoro", default: "MDS Rijalul Ansor PAC Kanigoro" }
+        ];
+      } else {
+        fields = [
+          { id: "dyn-hari-tgl", label: "Hari & Tanggal Pelaksanaan", placeholder: "Sabtu Malam Ahad Pon, 14 November 2026", default: "Sabtu Malam Ahad Pon, 14 November 2026" },
+          { id: "dyn-waktu", label: "Waktu Kegiatan", placeholder: "19.30 WIB (Ba'da Isya) s.d Selesai", default: "19.30 WIB (Ba'da Isya) s.d Selesai" },
+          { id: "dyn-tempat", label: "Tempat / Lokasi", placeholder: "Musholla Baitur Muttaqin RT 02 / RW 01 Krajan", default: "Musholla Baitur Muttaqin RT 02 / RW 01 Krajan" },
+          { id: "dyn-acara", label: "Rangkaian Acara", placeholder: "Pembacaan Maulid Diba', Yasin Tahlil, & Pleno", default: "Pembacaan Maulid Diba', Yasin Tahlil, & Pleno" }
+        ];
+      }
     } else if (tplCode === "SPH") {
       fields = [
         { id: "dyn-acara", label: "Nama Kegiatan / Acara", placeholder: "Apel Kesetiaan Personel, Refreshing PBB, dan Koordinasi Pengamanan", default: "Apel Kesetiaan Personel, Refreshing PBB, dan Koordinasi Pengamanan" },
@@ -1672,9 +1682,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getDynamicValues() {
     const isBanser = state.activeSubSurat === "banser";
-    const varHari = document.getElementById("var-hari-tanggal")?.value?.trim();
-    const varWkt = document.getElementById("var-waktu")?.value?.trim();
-    const varTmp = document.getElementById("var-tempat")?.value?.trim();
+    const isMds = state.activeSubSurat === "mds";
+    const dynHari = document.getElementById("dyn-hari-tgl")?.value?.trim();
+    const dynWkt = document.getElementById("dyn-waktu")?.value?.trim();
+    const dynTmp = document.getElementById("dyn-tempat")?.value?.trim();
+    const dynAcara = document.getElementById("dyn-acara")?.value?.trim();
+    const dynRutinan = document.getElementById("dyn-rutinan")?.value?.trim();
+
+    const varHari = dynHari || document.getElementById("var-hari-tanggal")?.value?.trim();
+    const varWkt = dynWkt || document.getElementById("var-waktu")?.value?.trim();
+    const varTmp = dynTmp || document.getElementById("var-tempat")?.value?.trim();
     const perihal = document.getElementById("input-perihal")?.value?.trim();
 
     const kasat = getPejabatFromStruktur("banser", "kasat");
@@ -1706,13 +1723,25 @@ document.addEventListener("DOMContentLoaded", () => {
         alamatKader: "Desa Jatinom, Kec. Kanigoro",
         daftarPetugas: null
       };
+    } else if (isMds) {
+      return {
+        nomorLengkap: getGeneratedNomorSurat(),
+        rutinan: dynRutinan || "Majelis Dzikir dan Sholawat Rijalul Ansor PAC Kanigoro",
+        hariTanggal: varHari || "Juma'at, 06 Januari 2023",
+        waktu: varWkt || "19.00 WIB s.d Selesai",
+        tempat: varTmp || "PP. Maftahul Ulum Jatinom Kec. Kanigoro Kab. Blitar",
+        acara: dynAcara || "MDS Rijalul Ansor PAC Kanigoro",
+        kegiatan: dynAcara || perihal || "MDS Rijalul Ansor PAC Kanigoro",
+        namaKader: document.getElementById("dyn-nama-kader")?.value?.trim() || "Sahabat Pengurus MDS Rijalul Ansor",
+        keperluan: document.getElementById("dyn-keperluan")?.value?.trim() || "Imam Tahlil / Pembaca Maulid Diba' / Hadrah"
+      };
     } else {
       return {
         nomorLengkap: getGeneratedNomorSurat(),
         hariTanggal: varHari || "Sabtu Malam Ahad Pon, 14 November 2026",
         waktu: varWkt || "19.30 WIB (Ba'da Isya) s.d Selesai",
         tempat: varTmp || "Musholla Baitur Muttaqin RT 02 / RW 01 Krajan Jatinom",
-        acara: perihal || "Rutinan MDS Rijalul Ansor & Silaturrahim Ranting",
+        acara: dynAcara || perihal || "Rutinan MDS Rijalul Ansor & Silaturrahim Ranting",
         korlap: `${kasatNama} (Kasatkorkel BANSER Jatinom)`,
         kegiatan: perihal || "Kegiatan Organisasi PR GP Ansor Jatinom",
         pimpinanRapat: `Ketua PR GP Ansor Jatinom (${ketuaNama})`,

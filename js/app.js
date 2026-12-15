@@ -919,7 +919,7 @@ const TEMPLATES_MDS_MAP = {
     generateBody: (d) => `
 <p><strong><em>Assalamu’alaikum Warohmatullohi Wabarokatuh.</em></strong><br><strong><em>Bismillahirrohmanirrohim</em></strong></p>
 <p>Salam silaturrohim kami sampaikan teriring do’a dan harapan semoga kita senantiasa tetap dalam limpahan Rahmat, Taufiq serta Hidayah dari Allah SWT. Amin.</p>
-<p>Dalam rangka menjaga istiqomah amaliyah Ahlussunnah Wal Jama’ah An-Nahdliyyah, kami mengharap kehadiran Sahabat dalam kegiatan Rutinan Selapanan MDS Rijalul Ansor Ranting Jatinom pada:</p>
+<p>Dalam rangka menjaga istiqomah amaliyah Ahlussunnah Wal Jama’ah An-Nahdliyyah, kami mengharap kehadiran Sahabat dalam kegiatan <strong>${d.rutinan || "Rutinan Selapanan MDS Rijalul Ansor Ranting Jatinom"}</strong> pada:</p>
 <table style="width: 100%; margin: 6px 0 8px 20px; border-collapse: collapse;">
   <tr><td style="width: 130px; vertical-align: top;">Hari, tanggal</td><td style="width: 15px; vertical-align: top;">:</td><td>${d.hariTanggal || "Sabtu Malam Ahad Pon, 14 November 2026"}</td></tr>
   <tr><td style="vertical-align: top;">Waktu</td><td style="vertical-align: top;">:</td><td>Pukul ${d.waktu || "19.30 WIB (Ba'da Isya) s.d Selesai"}</td></tr>
