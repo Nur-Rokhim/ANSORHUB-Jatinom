@@ -16,6 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . '/config.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : '';
+$rawInput = file_get_contents('php://input');
+$input = json_decode($rawInput, true);
+if (!is_array($input)) {
+    $input = $_POST;
+}
 
 $response = [
     'success' => false,
@@ -171,6 +176,90 @@ switch ($action) {
             $response = ['success' => true, 'message' => 'Sandi/PIN akun pengguna berhasil diperbarui oleh Super Admin.'];
         } else {
             $response = ['success' => false, 'message' => 'Gagal memperbarui sandi: ' . $conn->error];
+        }
+        break;
+
+    case 'register_member':
+        // Pastikan kolom status mendukung 'Menunggu' dan 'Ditolak'
+        $conn->query("ALTER TABLE `users` MODIFY COLUMN `status` ENUM('Aktif', 'Nonaktif', 'Menunggu', 'Ditolak') DEFAULT 'Aktif'");
+
+        $nama = trim($input['nama'] ?? '');
+        $username = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '', trim($input['username'] ?? '')));
+        $pin = trim($input['pin'] ?? '');
+        $wa = trim($input['wa'] ?? '');
+        $banom = trim($input['banom'] ?? 'GP Ansor');
+
+        if (!$nama || !$username || !$pin) {
+            $response = ['success' => false, 'message' => 'Nama lengkap, username, dan password wajib diisi.'];
+            break;
+        }
+
+        $unameEsc = $conn->real_escape_string($username);
+        $cek = $conn->query("SELECT `id` FROM `users` WHERE `username`='$unameEsc'");
+        if ($cek && $cek->num_rows > 0) {
+            $response = ['success' => false, 'message' => "Username @$username sudah terdaftar. Silakan gunakan username lain."];
+            break;
+        }
+
+        $userId = 'MBR-' . strtoupper(substr(md5(uniqid((string)mt_rand(), true)), 0, 6));
+        $namaEsc = $conn->real_escape_string($nama);
+        $pinEsc = $conn->real_escape_string($pin);
+        $waEsc = $conn->real_escape_string($wa);
+        $aksesEsc = $conn->real_escape_string("Mengisi E-Kader & Melihat Warta Ansor ($banom)");
+
+        $q = "INSERT INTO `users` (`user_id`, `username`, `nama`, `role`, `pin`, `email`, `akses`, `status`)
+              VALUES ('$userId', '$unameEsc', '$namaEsc', 'Anggota', '$pinEsc', '$waEsc', '$aksesEsc', 'Menunggu')";
+        if ($conn->query($q)) {
+            $response = [
+                'success' => true,
+                'message' => 'Pengajuan akun anggota berhasil dikirim. Menunggu persetujuan Ketua Ansor atau Sekretaris Ansor.',
+                'data' => [
+                    'user_id' => $userId,
+                    'username' => $username,
+                    'nama' => $nama,
+                    'role' => 'Anggota',
+                    'pin' => $pin,
+                    'email' => $wa,
+                    'akses' => "Mengisi E-Kader & Melihat Warta Ansor ($banom)",
+                    'status' => 'Menunggu'
+                ]
+            ];
+        } else {
+            $response = ['success' => false, 'message' => 'Gagal menyimpan pengajuan akun: ' . $conn->error];
+        }
+        break;
+
+    case 'approve_member':
+        $conn->query("ALTER TABLE `users` MODIFY COLUMN `status` ENUM('Aktif', 'Nonaktif', 'Menunggu', 'Ditolak') DEFAULT 'Aktif'");
+
+        $userId = $conn->real_escape_string($input['user_id'] ?? '');
+        $actionType = $input['action_type'] ?? 'approve'; // approve | reject | delete
+        $callerRole = $input['caller_role'] ?? '';
+
+        $allowedRoles = ['Ketua Ansor', 'Sekretaris Ansor', 'Sekretaris', 'Super Admin'];
+        if (!in_array($callerRole, $allowedRoles, true)) {
+            $response = ['success' => false, 'message' => 'Hanya Ketua Ansor, Sekretaris Ansor, atau Super Admin yang dapat menyetujui pengajuan akun anggota.'];
+            break;
+        }
+        if (!$userId) {
+            $response = ['success' => false, 'message' => 'User ID tidak valid.'];
+            break;
+        }
+
+        if ($actionType === 'delete' || $actionType === 'reject') {
+            $q = "DELETE FROM `users` WHERE `user_id`='$userId' AND `role`='Anggota'";
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Pengajuan / akun anggota berhasil dihapus.'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menghapus akun: ' . $conn->error];
+            }
+        } else {
+            $q = "UPDATE `users` SET `status`='Aktif' WHERE `user_id`='$userId' AND `role`='Anggota'";
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Akun anggota telah disetujui dan diaktifkan.'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menyetujui akun: ' . $conn->error];
+            }
         }
         break;
 

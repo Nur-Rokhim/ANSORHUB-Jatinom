@@ -289,23 +289,43 @@ document.addEventListener("DOMContentLoaded", () => {
   const modalLoginPortal = document.getElementById("modal-login-portal");
 
   function renderLoginRoleButtons() {
-    // Populate Dropdown Username
+    // Populate Dropdown Username (Pengurus + Anggota Aktif)
     const selectEl = document.getElementById("login-username");
     if (!selectEl) return;
     
-    // Simpan pilihan yang sedang terpilih bila ada
     const currentVal = selectEl.value;
-    selectEl.innerHTML = `<option value="" disabled selected>-- Pilih Akun / Role Pengguna --</option>`;
+    selectEl.innerHTML = `<option value="" disabled selected>-- Pilih Akun Pengurus / Anggota --</option>`;
 
-    state.usersList.forEach((u) => {
+    const pengurusUsers = state.usersList.filter((u) => u.role !== "Anggota");
+    const anggotaAktif = state.usersList.filter((u) => u.role === "Anggota" && u.status === "Aktif");
+
+    const grpPengurus = document.createElement("optgroup");
+    grpPengurus.label = "Akun Pengurus Ranting";
+    pengurusUsers.forEach((u) => {
       const opt = document.createElement("option");
       opt.value = u.username;
       opt.textContent = `${u.role} (@${u.username})`;
       opt.setAttribute("data-role", u.role);
       opt.setAttribute("data-nama", u.nama);
       opt.setAttribute("data-akses", u.akses || "");
-      selectEl.appendChild(opt);
+      grpPengurus.appendChild(opt);
     });
+    selectEl.appendChild(grpPengurus);
+
+    if (anggotaAktif.length > 0) {
+      const grpAnggota = document.createElement("optgroup");
+      grpAnggota.label = "Akun Anggota Terdaftar (Aktif)";
+      anggotaAktif.forEach((u) => {
+        const opt = document.createElement("option");
+        opt.value = u.username;
+        opt.textContent = `${u.nama} (@${u.username})`;
+        opt.setAttribute("data-role", u.role);
+        opt.setAttribute("data-nama", u.nama);
+        opt.setAttribute("data-akses", u.akses || "");
+        grpAnggota.appendChild(opt);
+      });
+      selectEl.appendChild(grpAnggota);
+    }
 
     if (currentVal) {
       selectEl.value = currentVal;
@@ -533,8 +553,18 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const hideErr = () => errDiv?.classList.add("hidden");
 
-    if (!uname) { showErr("Silakan pilih akun pengurus ranting terlebih dahulu!"); return; }
+    if (!uname) { showErr("Silakan pilih akun terlebih dahulu!"); return; }
     if (!pin)   { showErr("Kata sandi / PIN wajib diisi!"); return; }
+
+    const userByName = state.usersList.find((u) => u.username.toLowerCase() === uname);
+    if (userByName && userByName.status === "Menunggu") {
+      showErr("⏳ Akun Anda masih menunggu persetujuan Ketua Ansor atau Sekretaris Ansor.");
+      return;
+    }
+    if (userByName && userByName.status === "Ditolak") {
+      showErr("❌ Pengajuan akun Anda tidak disetujui oleh pengurus.");
+      return;
+    }
 
     const found = state.usersList.find((u) => u.username.toLowerCase() === uname && u.pin === pin);
     if (found) {
@@ -545,6 +575,96 @@ document.addEventListener("DOMContentLoaded", () => {
       showErr("❌ Kata sandi / PIN salah! Akses ditolak. Silakan coba lagi.");
       document.getElementById("login-pin").value = "";
     }
+  });
+
+  // Tab Switcher Masuk vs Daftar Akun Anggota di Portal Login
+  const btnTabMasuk = document.getElementById("btn-tab-login-masuk");
+  const btnTabDaftar = document.getElementById("btn-tab-login-daftar");
+  const formLoginManual = document.getElementById("form-login-manual");
+  const formDaftarAnggota = document.getElementById("form-daftar-anggota");
+
+  function switchLoginTab(mode) {
+    if (!formLoginManual || !formDaftarAnggota) return;
+    if (mode === "daftar") {
+      formLoginManual.classList.add("hidden");
+      formDaftarAnggota.classList.remove("hidden");
+      if (btnTabMasuk) btnTabMasuk.className = "py-2 px-3 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5";
+      if (btnTabDaftar) btnTabDaftar.className = "py-2 px-3 rounded-lg font-bold bg-white text-blue-800 shadow-xs border border-blue-200 transition flex items-center justify-center gap-1.5";
+    } else {
+      formDaftarAnggota.classList.add("hidden");
+      formLoginManual.classList.remove("hidden");
+      if (btnTabMasuk) btnTabMasuk.className = "py-2 px-3 rounded-lg font-bold bg-white text-ansor shadow-xs border border-emerald-200 transition flex items-center justify-center gap-1.5";
+      if (btnTabDaftar) btnTabDaftar.className = "py-2 px-3 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5";
+    }
+  }
+  btnTabMasuk?.addEventListener("click", () => switchLoginTab("masuk"));
+  btnTabDaftar?.addEventListener("click", () => switchLoginTab("daftar"));
+
+  formDaftarAnggota?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nama = document.getElementById("reg-anggota-nama")?.value.trim() || "";
+    const username = (document.getElementById("reg-anggota-username")?.value.trim() || "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+    const pin = document.getElementById("reg-anggota-pin")?.value.trim() || "";
+    const wa = document.getElementById("reg-anggota-wa")?.value.trim() || "";
+    const banom = document.getElementById("reg-anggota-banom")?.value || "GP Ansor";
+    const msgBox = document.getElementById("reg-anggota-msg");
+
+    const showRegMsg = (text, ok) => {
+      if (!msgBox) return;
+      msgBox.className = `p-2.5 rounded-xl text-[11px] font-semibold border ${ok ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`;
+      msgBox.textContent = text;
+      msgBox.classList.remove("hidden");
+    };
+
+    if (!nama || !username || !pin) {
+      showRegMsg("Nama lengkap, username, dan password wajib diisi!", false);
+      return;
+    }
+
+    if (state.usersList.some((u) => u.username.toLowerCase() === username)) {
+      showRegMsg(`Username @${username} sudah digunakan. Silakan pilih username lain.`, false);
+      return;
+    }
+
+    let newUserObj = {
+      id: "MBR-" + Date.now().toString().slice(-6),
+      user_id: "MBR-" + Date.now().toString().slice(-6),
+      username,
+      nama,
+      role: "Anggota",
+      pin,
+      email: wa,
+      akses: `Mengisi E-Kader & Melihat Warta Ansor (${banom})`,
+      status: "Menunggu",
+      badgeColor: "bg-slate-100 text-slate-800 border-slate-300"
+    };
+
+    try {
+      const resp = await fetch("api.php?action=register_member", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nama, username, pin, wa, banom })
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (!json.success) {
+          showRegMsg(json.message || "Gagal mengajukan pendaftaran akun.", false);
+          return;
+        }
+        if (json.data) {
+          newUserObj = { ...newUserObj, ...json.data, id: json.data.user_id || newUserObj.id };
+        }
+      }
+    } catch (err) {
+      // fallback offline mode
+    }
+
+    state.usersList.push(newUserObj);
+    AnsorStore.saveUsers(state.usersList);
+    addNotification("Pengajuan Akun Anggota", `${nama} (@${username}) mengajukan pendaftaran akun anggota.`, "info");
+    formDaftarAnggota.reset();
+    showRegMsg("✅ Pengajuan berhasil dikirim! Silakan tunggu persetujuan Ketua Ansor atau Sekretaris Ansor.", true);
+    if (typeof renderUserCards === "function") renderUserCards();
   });
 
   // --- INITIALIZE DATES ---
@@ -4140,20 +4260,21 @@ _Wassalamu'alaikum Wr. Wb._
 
   document.getElementById("search-pengurus")?.addEventListener("input", renderPengurusTable);
 
-  // --- TAB 6: PENGATURAN (USER ROLES & IDENTITAS) ---
+  // --- TAB 6: PENGATURAN (USER ROLES, PENGAJUAN ANGGOTA & RESET SANDI) ---
   function renderUserCards() {
     const container = document.getElementById("container-user-cards");
     if (!container) return;
     container.innerHTML = "";
 
+    const coreUsers = state.usersList.filter((u) => u.role !== "Anggota");
     const headerTitle = document.getElementById("judul-daftar-akun");
     if (headerTitle) {
-      headerTitle.textContent = `Daftar ${state.usersList.length} Akun Pengguna Terdaftar:`;
+      headerTitle.textContent = `Daftar ${coreUsers.length} Akun Pengurus Ranting Terdaftar:`;
     }
 
     const isSuperAdmin = Boolean(state.currentUser && state.currentUser.role === "Super Admin");
 
-    state.usersList.forEach((u) => {
+    coreUsers.forEach((u) => {
       const isCurrent = state.currentUser && state.currentUser.id === u.id;
 
       const card = document.createElement("div");
@@ -4161,7 +4282,7 @@ _Wassalamu'alaikum Wr. Wb._
       card.innerHTML = `
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${u.badgeColor}">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${u.badgeColor || 'bg-slate-100 text-slate-800 border-slate-200'}">
               ${u.role}
             </span>
             ${isCurrent ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-600 text-white">Sedang Aktif</span>` : `<span class="text-[10px] text-slate-400 font-semibold">${u.status}</span>`}
@@ -4169,7 +4290,7 @@ _Wassalamu'alaikum Wr. Wb._
 
           <div>
             <h4 class="font-bold text-slate-800 text-sm">${u.nama}</h4>
-            <div class="text-[11px] font-mono text-slate-500 mt-0.5">@${u.username} &bull; PIN: ••••</div>
+            <div class="text-[11px] font-mono text-slate-500 mt-0.5">@${u.username} &bull; PIN: ${isSuperAdmin ? `<span class="font-bold text-slate-700">${u.pin}</span>` : "••••"}</div>
             <p class="text-[11px] text-slate-600 mt-1">${u.akses}</p>
           </div>
         </div>
@@ -4257,7 +4378,211 @@ _Wassalamu'alaikum Wr. Wb._
       });
     });
 
+    renderAnggotaAccountsSection();
     populateSettingsInputs();
+  }
+
+  function renderAnggotaAccountsSection() {
+    const pendingBox = document.getElementById("container-anggota-pending");
+    const activeBox = document.getElementById("container-anggota-aktif");
+    const badgePending = document.getElementById("badge-pending-anggota");
+    if (!pendingBox || !activeBox) return;
+
+    const currentRole = state.currentUser?.role || "";
+    const isSuperAdmin = currentRole === "Super Admin";
+    const canApprove = ["Ketua Ansor", "Sekretaris Ansor", "Sekretaris", "Super Admin"].includes(currentRole);
+
+    const pendingList = state.usersList.filter((u) => u.role === "Anggota" && u.status === "Menunggu");
+    const activeList = state.usersList.filter((u) => u.role === "Anggota" && u.status === "Aktif");
+
+    if (badgePending) {
+      badgePending.textContent = `${pendingList.length} Menunggu Persetujuan`;
+    }
+
+    // 1. Render Pengajuan Menunggu
+    if (pendingList.length === 0) {
+      pendingBox.innerHTML = `<div class="col-span-full p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-400 italic">Tidak ada pengajuan pendaftaran akun anggota yang menunggu persetujuan.</div>`;
+    } else {
+      pendingBox.innerHTML = pendingList.map((u) => `
+        <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/40 flex flex-col justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">Menunggu Persetujuan</span>
+              <span class="text-[10px] font-mono text-slate-500">@${u.username}</span>
+            </div>
+            <h5 class="font-bold text-slate-800 text-sm">${u.nama}</h5>
+            <p class="text-[11px] text-slate-600">${u.akses || "Anggota Ranting"}</p>
+            ${u.email ? `<p class="text-[10.5px] text-slate-500"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1"></i>${u.email}</p>` : ""}
+            ${isSuperAdmin ? `<div class="text-[11px] font-mono text-slate-600 mt-1">Password diajukan: <strong class="text-slate-800">${u.pin}</strong></div>` : ""}
+          </div>
+          <div class="flex items-center gap-2 pt-2 border-t border-amber-200/60">
+            ${canApprove ? `
+              <button data-uid="${u.user_id || u.id}" class="btn-approve-anggota flex-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition">
+                <i class="fa-solid fa-check"></i>
+                <span>Setujui</span>
+              </button>
+              <button data-uid="${u.user_id || u.id}" class="btn-reject-anggota py-1.5 px-3 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold flex items-center justify-center gap-1 transition">
+                <i class="fa-solid fa-xmark"></i>
+                <span>Tolak</span>
+              </button>
+            ` : `
+              <span class="text-[11px] text-amber-700 font-medium italic">Hanya dapat disetujui Ketua / Sekretaris Ansor</span>
+            `}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // 2. Render Daftar Anggota Aktif
+    if (activeList.length === 0) {
+      activeBox.innerHTML = `<div class="col-span-full p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-400 italic">Belum ada akun anggota yang disetujui.</div>`;
+    } else {
+      activeBox.innerHTML = activeList.map((u) => {
+        const uid = u.user_id || u.id;
+        return `
+        <div class="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs flex flex-col justify-between gap-2.5">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-300">Anggota</span>
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800">Aktif</span>
+            </div>
+            <h5 class="font-bold text-slate-800 text-sm">${u.nama}</h5>
+            <div class="text-[11px] font-mono text-slate-500">@${u.username}</div>
+            <p class="text-[10.5px] text-slate-600">${u.akses || "Mengisi E-Kader & Melihat Warta Ansor"}</p>
+            ${u.email ? `<p class="text-[10.5px] text-slate-500"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1"></i>${u.email}</p>` : ""}
+
+            ${isSuperAdmin ? `
+              <div class="mt-2 p-2 rounded-lg bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-mono text-slate-700">Sandi: <strong class="anggota-pass-val" data-pass="${u.pin}" data-visible="false">••••••</strong></span>
+                <button type="button" class="btn-toggle-anggota-pass text-amber-800 hover:text-amber-950 font-semibold text-[10px] flex items-center gap-1">
+                  <i class="fa-solid fa-eye"></i>
+                  <span>Lihat</span>
+                </button>
+              </div>
+            ` : `
+              <div class="text-[11px] font-mono text-slate-400 mt-1">Sandi: ••••••</div>
+            `}
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
+            ${isSuperAdmin ? `
+              <button data-uid="${uid}" class="btn-reset-anggota-pass flex-1 py-1 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold flex items-center justify-center gap-1 transition">
+                <i class="fa-solid fa-key text-[10px]"></i>
+                <span>Reset Sandi</span>
+              </button>
+              <button data-uid="${uid}" class="btn-hapus-anggota py-1 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[11px] font-bold" title="Hapus Akun Anggota">
+                <i class="fa-solid fa-trash-can text-[10px]"></i>
+              </button>
+            ` : `
+              <span class="text-[10.5px] text-slate-400 flex items-center gap-1"><i class="fa-solid fa-lock text-[9px]"></i> Reset Sandi Khusus Super Admin</span>
+            `}
+          </div>
+        </div>
+      `;
+      }).join("");
+    }
+
+    // Event: Approve / Reject Member (Ketua Ansor / Sekretaris Ansor / Super Admin)
+    async function handleMemberApproval(uid, actionType) {
+      const idx = state.usersList.findIndex((x) => (x.user_id || x.id) === uid);
+      if (idx === -1) return;
+      const target = state.usersList[idx];
+
+      if (actionType === "reject" || actionType === "delete") {
+        const msg = actionType === "delete"
+          ? `Yakin ingin menghapus akun anggota ${target.nama} (@${target.username})?`
+          : `Tolak dan hapus pengajuan akun ${target.nama} (@${target.username})?`;
+        if (!confirm(msg)) return;
+      }
+
+      try {
+        await fetch("api.php?action=approve_member", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: uid,
+            action_type: actionType,
+            caller_role: currentRole
+          })
+        });
+      } catch (e) {
+        // offline fallback
+      }
+
+      if (actionType === "approve") {
+        target.status = "Aktif";
+        addNotification("Akun Anggota Disetujui", `Akun ${target.nama} (@${target.username}) telah disetujui.`, "info");
+      } else {
+        state.usersList.splice(idx, 1);
+      }
+
+      AnsorStore.saveUsers(state.usersList);
+      renderLoginRoleButtons();
+      renderUserCards();
+    }
+
+    pendingBox.querySelectorAll(".btn-approve-anggota").forEach((b) => {
+      b.addEventListener("click", () => handleMemberApproval(b.getAttribute("data-uid"), "approve"));
+    });
+    pendingBox.querySelectorAll(".btn-reject-anggota").forEach((b) => {
+      b.addEventListener("click", () => handleMemberApproval(b.getAttribute("data-uid"), "reject"));
+    });
+    activeBox.querySelectorAll(".btn-hapus-anggota").forEach((b) => {
+      b.addEventListener("click", () => handleMemberApproval(b.getAttribute("data-uid"), "delete"));
+    });
+
+    // Event: Toggle Lihat Password Anggota (Khusus Super Admin)
+    activeBox.querySelectorAll(".btn-toggle-anggota-pass").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const box = btn.closest("div");
+        const valEl = box?.querySelector(".anggota-pass-val");
+        if (!valEl) return;
+        const visible = valEl.getAttribute("data-visible") === "true";
+        if (visible) {
+          valEl.textContent = "••••••";
+          valEl.setAttribute("data-visible", "false");
+          btn.innerHTML = `<i class="fa-solid fa-eye"></i><span>Lihat</span>`;
+        } else {
+          valEl.textContent = valEl.getAttribute("data-pass") || "";
+          valEl.setAttribute("data-visible", "true");
+          btn.innerHTML = `<i class="fa-solid fa-eye-slash"></i><span>Tutup</span>`;
+        }
+      });
+    });
+
+    // Event: Reset Password Anggota (Khusus Super Admin)
+    activeBox.querySelectorAll(".btn-reset-anggota-pass").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!isSuperAdmin) {
+          alert("Hanya Super Admin yang berhak mereset password anggota.");
+          return;
+        }
+        const uid = btn.getAttribute("data-uid");
+        const found = state.usersList.find((x) => (x.user_id || x.id) === uid);
+        if (!found) return;
+
+        const newPin = prompt(`[Reset Password Anggota - Super Admin]\nMasukkan Password baru untuk ${found.nama} (@${found.username}):`, found.pin);
+        if (newPin && newPin.trim()) {
+          found.pin = newPin.trim();
+          AnsorStore.saveUsers(state.usersList);
+          try {
+            await fetch("api.php?action=update_user_pin", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                user_id: found.user_id || found.id,
+                new_pin: newPin.trim(),
+                caller_role: state.currentUser.role
+              })
+            });
+          } catch (e) {
+            // offline fallback
+          }
+          renderUserCards();
+          alert(`Password untuk anggota ${found.nama} (@${found.username}) berhasil direset oleh Super Admin!`);
+        }
+      });
+    });
   }
 
   function populateSettingsInputs() {
@@ -5056,6 +5381,36 @@ _Wassalamu'alaikum Wr. Wb._
         </div>
         <span class="font-mono text-[9px] text-gold font-bold">DB: db_sahabat</span>
       `;
+
+      // Sinkronisasi data Users (Pengurus + Pengajuan/Akun Anggota) dari database MySQL
+      try {
+        const respU = await fetch("api.php?action=get_users");
+        if (respU.ok) {
+          const jsonU = await respU.json();
+          if (jsonU && jsonU.success && Array.isArray(jsonU.data) && jsonU.data.length > 0) {
+            const syncedUsers = jsonU.data.map((dbU) => {
+              const localMatch = state.usersList.find((lu) => lu.username === dbU.username);
+              return {
+                ...dbU,
+                id: dbU.user_id || dbU.id,
+                badgeColor: localMatch?.badgeColor || (dbU.role === "Anggota" ? "bg-slate-100 text-slate-800 border-slate-300" : "bg-emerald-100 text-emerald-800 border-emerald-200")
+              };
+            });
+            // Pastikan akun inti yang belum ada di DB tetap tersedia
+            state.usersList.forEach((lu) => {
+              if (lu.role !== "Anggota" && !syncedUsers.some((su) => su.username === lu.username)) {
+                syncedUsers.push(lu);
+              }
+            });
+            state.usersList = syncedUsers;
+            AnsorStore.saveUsers(state.usersList);
+            renderLoginRoleButtons();
+            if (state.activeTab === "tab-pengaturan") renderUserCards();
+          }
+        }
+      } catch (errU) {
+        // Fallback LocalStorage
+      }
 
       // Sinkronisasi data Pengurus Real dari database MySQL
       try {

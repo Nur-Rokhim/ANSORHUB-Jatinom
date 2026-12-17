@@ -58,7 +58,7 @@ function verifyTables($db) {
             `pin` VARCHAR(50) NOT NULL,
             `email` VARCHAR(100) DEFAULT NULL,
             `akses` VARCHAR(255) DEFAULT NULL,
-            `status` ENUM('Aktif', 'Nonaktif') DEFAULT 'Aktif',
+            `status` ENUM('Aktif', 'Nonaktif', 'Menunggu', 'Ditolak') DEFAULT 'Aktif',
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
@@ -70,8 +70,7 @@ function verifyTables($db) {
             ('USR-05', 'kasetma', 'Kasetma BANSER', 'Kasetma', '1234', 'kasetma.jatinom@ansor.id', 'Administrasi Markas Banser & Logistik Personel', 'Aktif'),
             ('USR-06', 'ketua_mds', 'Ketua MDS Rijalul Ansor', 'Ketua MDS Rijalul Ansor', '1234', 'rijalul.jatinom@ansor.id', 'Jadwal Rutinan Selapanan, Diba\'an & Tahlil', 'Aktif'),
             ('USR-07', 'bendahara', 'Bendahara GP Ansor', 'Bendahara Ansor', '1234', 'bendahara.jatinom@ansor.id', 'Manajemen Keuangan, Kas Ranting & Pembukuan', 'Aktif'),
-            ('USR-08', 'siber', 'Ketua Siber GP Ansor', 'Ketua Siber Ansor', '1234', 'siber.jatinom@ansor.id', 'Kelola Warta Ansor, Media Publikasi & IT', 'Aktif'),
-            ('USR-09', 'anggota', 'Anggota / Kader Ranting', 'Anggota', '1234', 'anggota.jatinom@ansor.id', 'Mengisi E-Kader & Melihat Warta Ansor', 'Aktif')");
+            ('USR-08', 'siber', 'Ketua Siber GP Ansor', 'Ketua Siber Ansor', '1234', 'siber.jatinom@ansor.id', 'Kelola Warta Ansor, Media Publikasi & IT', 'Aktif')");
     }
 
     // 2. Cek tabel pengurus

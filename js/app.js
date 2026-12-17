@@ -100,17 +100,6 @@ const INITIAL_USERS = [
     akses: "Kelola Warta Ansor, Media Publikasi & IT",
     status: "Aktif",
     badgeColor: "bg-cyan-100 text-cyan-800 border-cyan-200"
-  },
-  {
-    id: "USR-09",
-    username: "anggota",
-    nama: "Anggota / Kader Ranting",
-    role: "Anggota",
-    pin: "1234",
-    email: "anggota.jatinom@ansor.id",
-    akses: "Mengisi E-Kader & Melihat Warta Ansor",
-    status: "Aktif",
-    badgeColor: "bg-slate-100 text-slate-800 border-slate-300"
   }
 ];
 
@@ -338,14 +327,22 @@ class AnsorStore {
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed) && parsed.length > 0) {
         let changed = false;
-        // Merge missing users (e.g. kasetma, bendahara, anggota) dan normalisasi nama tanpa nama personal
+        // Hapus akun generik 'anggota' lama (digantikan sistem pengajuan akun anggota individu)
+        const filtered = parsed.filter((u) => {
+          if (u.username === "anggota" && u.id === "USR-09") {
+            changed = true;
+            return false;
+          }
+          return true;
+        });
+
+        // Merge missing core users dan normalisasi nama generik pengurus
         INITIAL_USERS.forEach((iu) => {
-          const existing = parsed.find((u) => u.username === iu.username);
+          const existing = filtered.find((u) => u.username === iu.username);
           if (!existing) {
-            parsed.push(iu);
+            filtered.push(iu);
             changed = true;
           } else {
-            // Normalisasi agar nama akun selalu sesuai peran generik (bukan nama orang)
             if (existing.nama !== iu.nama || existing.role !== iu.role || existing.akses !== iu.akses) {
               existing.nama = iu.nama;
               existing.role = iu.role;
@@ -356,9 +353,9 @@ class AnsorStore {
           }
         });
         if (changed) {
-          localStorage.setItem("sahabat_users", JSON.stringify(parsed));
+          localStorage.setItem("sahabat_users", JSON.stringify(filtered));
         }
-        return parsed;
+        return filtered;
       }
       return INITIAL_USERS;
     } catch (e) {

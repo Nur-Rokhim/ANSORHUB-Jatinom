@@ -120,6 +120,18 @@
           </div>
         </div>
 
+        <!-- Tab Switcher: Masuk Akun vs Daftar Akun Anggota -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80 text-xs">
+          <button type="button" id="btn-tab-login-masuk" class="py-2 px-3 rounded-lg font-bold bg-white text-ansor shadow-xs border border-emerald-200 transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-right-to-bracket text-[11px]"></i>
+            <span>Masuk Akun</span>
+          </button>
+          <button type="button" id="btn-tab-login-daftar" class="py-2 px-3 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-user-plus text-[11px]"></i>
+            <span>Daftar Anggota</span>
+          </button>
+        </div>
+
         <!-- Form Login Model Username Dropdown + Password -->
         <form id="form-login-manual" class="space-y-4 text-xs">
           <!-- Dropdown Pilihan Username / Akun Pengurus -->
@@ -182,6 +194,52 @@
               <span>Masuk Sekarang</span>
             </button>
           </div>
+        </form>
+
+        <!-- Form Pengajuan Daftar Akun Anggota Baru -->
+        <form id="form-daftar-anggota" class="hidden space-y-3 text-xs">
+          <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-900 leading-snug">
+            <i class="fa-solid fa-circle-info text-blue-700 mr-1"></i>
+            Pengajuan akun anggota akan diverifikasi dan disetujui oleh <strong>Ketua Ansor</strong> atau <strong>Sekretaris Ansor</strong> sebelum dapat digunakan untuk masuk.
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nama Lengkap *</label>
+            <input type="text" id="reg-anggota-nama" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-ansor font-medium" placeholder="Nama lengkap sesuai KTP" required>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Username *</label>
+              <input type="text" id="reg-anggota-username" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-ansor font-mono" placeholder="misal: budi_jatinom" required>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Password / PIN *</label>
+              <input type="password" id="reg-anggota-pin" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-ansor font-mono" placeholder="Buat sandi" required>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">No. WhatsApp</label>
+              <input type="text" id="reg-anggota-wa" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-ansor" placeholder="08xxxxxxxxxx">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Banom / Jajaran</label>
+              <select id="reg-anggota-banom" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-ansor font-semibold">
+                <option value="GP Ansor">GP Ansor</option>
+                <option value="BANSER">BANSER</option>
+                <option value="MDS Rijalul Ansor">MDS Rijalul Ansor</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="reg-anggota-msg" class="hidden p-2.5 rounded-xl text-[11px] font-semibold"></div>
+
+          <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-blue-700 to-indigo-800 hover:from-blue-800 hover:to-indigo-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-md transition text-sm">
+            <i class="fa-solid fa-paper-plane text-gold"></i>
+            <span>Ajukan Pendaftaran Akun</span>
+          </button>
         </form>
 
         <!-- Footer Card -->
@@ -2813,6 +2871,46 @@
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="container-user-cards">
             <!-- Injected via JavaScript -->
+          </div>
+        </div>
+
+        <!-- Pengajuan Daftar Akun Anggota & Manajemen Akun Anggota -->
+        <div id="section-pengajuan-anggota" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-user-check text-blue-700"></i>
+                <span>Pengajuan Daftar Akun Anggota &amp; Manajemen Sandi</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">
+                Persetujuan pengajuan anggota dilakukan oleh <strong>Ketua Ansor</strong> atau <strong>Sekretaris Ansor</strong>. <strong>Super Admin</strong> dapat melihat &amp; mereset password anggota.
+              </p>
+            </div>
+            <span id="badge-pending-anggota" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 self-start sm:self-center">
+              0 Menunggu Persetujuan
+            </span>
+          </div>
+
+          <!-- Daftar Pengajuan Menunggu Persetujuan -->
+          <div class="space-y-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+              <i class="fa-solid fa-clock text-amber-600"></i>
+              <span>Pengajuan Menunggu Persetujuan</span>
+            </h4>
+            <div id="container-anggota-pending" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <!-- Injected via JS -->
+            </div>
+          </div>
+
+          <!-- Daftar Akun Anggota Aktif -->
+          <div class="space-y-2.5 pt-3 border-t border-slate-100">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+              <i class="fa-solid fa-users-line text-emerald-700"></i>
+              <span>Daftar Akun Anggota Terdaftar (Aktif)</span>
+            </h4>
+            <div id="container-anggota-aktif" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <!-- Injected via JS -->
+            </div>
           </div>
         </div>
 
