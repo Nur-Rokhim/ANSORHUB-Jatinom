@@ -2886,7 +2886,7 @@ require_once __DIR__ . '/config.php';
                 <span>Pengajuan Daftar Akun Anggota &amp; Manajemen Sandi</span>
               </h3>
               <p class="text-[11px] text-slate-500 mt-0.5">
-                Persetujuan pengajuan anggota dilakukan oleh <strong>Ketua Ansor</strong> atau <strong>Sekretaris Ansor</strong>. <strong>Super Admin</strong> dapat melihat &amp; mereset password anggota.
+                Persetujuan pengajuan anggota dilakukan oleh <strong>Ketua Ansor</strong>, <strong>Sekretaris Ansor</strong>, atau <strong>Super Admin</strong>. <strong>Super Admin</strong> dapat melihat &amp; mereset password semua akun.
               </p>
             </div>
             <span id="badge-pending-anggota" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 self-start sm:self-center">

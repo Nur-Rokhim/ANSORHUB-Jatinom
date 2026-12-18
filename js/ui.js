@@ -4266,15 +4266,20 @@ _Wassalamu'alaikum Wr. Wb._
     if (!container) return;
     container.innerHTML = "";
 
+    const isSuperAdmin = Boolean(state.currentUser && state.currentUser.role === "Super Admin");
     const coreUsers = state.usersList.filter((u) => u.role !== "Anggota");
+    const visibleUsers = isSuperAdmin
+      ? coreUsers
+      : coreUsers.filter((u) => state.currentUser && (u.username === state.currentUser.username || u.id === state.currentUser.id));
+
     const headerTitle = document.getElementById("judul-daftar-akun");
     if (headerTitle) {
-      headerTitle.textContent = `Daftar ${coreUsers.length} Akun Pengurus Ranting Terdaftar:`;
+      headerTitle.textContent = isSuperAdmin
+        ? `Daftar ${visibleUsers.length} Akun Pengurus Ranting Terdaftar:`
+        : `Akun Pengurus Aktif (Milik Anda):`;
     }
 
-    const isSuperAdmin = Boolean(state.currentUser && state.currentUser.role === "Super Admin");
-
-    coreUsers.forEach((u) => {
+    visibleUsers.forEach((u) => {
       const isCurrent = state.currentUser && state.currentUser.id === u.id;
 
       const card = document.createElement("div");
@@ -4383,14 +4388,25 @@ _Wassalamu'alaikum Wr. Wb._
   }
 
   function renderAnggotaAccountsSection() {
+    const sectionBox = document.getElementById("section-pengajuan-anggota");
     const pendingBox = document.getElementById("container-anggota-pending");
     const activeBox = document.getElementById("container-anggota-aktif");
+    const activeSectionWrapper = activeBox?.closest(".space-y-2\\.5");
     const badgePending = document.getElementById("badge-pending-anggota");
     if (!pendingBox || !activeBox) return;
 
     const currentRole = state.currentUser?.role || "";
     const isSuperAdmin = currentRole === "Super Admin";
     const canApprove = ["Ketua Ansor", "Sekretaris Ansor", "Sekretaris", "Super Admin"].includes(currentRole);
+
+    if (sectionBox) {
+      sectionBox.classList.toggle("hidden", !canApprove);
+    }
+    if (!canApprove) return;
+
+    if (activeSectionWrapper) {
+      activeSectionWrapper.classList.toggle("hidden", !isSuperAdmin);
+    }
 
     const pendingList = state.usersList.filter((u) => u.role === "Anggota" && u.status === "Menunggu");
     const activeList = state.usersList.filter((u) => u.role === "Anggota" && u.status === "Aktif");
