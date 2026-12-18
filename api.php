@@ -120,10 +120,77 @@ switch ($action) {
         $data = [];
         if ($res) {
             while ($row = $res->fetch_assoc()) {
-                $data[] = $row;
+                $lembagaArr = array_values(array_filter(array_map('trim', explode(',', $row['lembaga'] ?? 'Ansor'))));
+                $data[] = [
+                    'id' => $row['kader_id'] ?: ('KDR-' . $row['id']),
+                    'kader_id' => $row['kader_id'],
+                    'nama' => $row['nama'],
+                    'nik' => $row['nik'] ?? '',
+                    'nia' => $row['nia'] ?? '',
+                    'tempatLahir' => $row['tempat_lahir'] ?? '',
+                    'tglLahir' => $row['tgl_lahir'] ?? '',
+                    'alamat' => $row['alamat'] ?? '-',
+                    'wa' => $row['wa'] ?? '-',
+                    'email' => $row['email'] ?? '',
+                    'pekerjaan' => $row['pekerjaan'] ?? '',
+                    'kaderisasiKhusus' => $row['kaderisasi_khusus'] ?? 'Belum Ada',
+                    'lembaga' => count($lembagaArr) > 0 ? $lembagaArr : ['Ansor'],
+                    'kaderisasi' => $row['kaderisasi'] ?? 'Belum Kaderisasi',
+                    'jabatan' => $row['jabatan'] ?? 'Anggota'
+                ];
             }
         }
         $response = ['success' => true, 'data' => $data];
+        break;
+
+    case 'save_kader':
+        // Pastikan kolom tambahan tersedia tanpa error
+        @$conn->query("ALTER TABLE `kader` ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) DEFAULT NULL");
+        @$conn->query("ALTER TABLE `kader` ADD COLUMN IF NOT EXISTS `pekerjaan` VARCHAR(100) DEFAULT NULL");
+        @$conn->query("ALTER TABLE `kader` ADD COLUMN IF NOT EXISTS `kaderisasi_khusus` VARCHAR(255) DEFAULT 'Belum Ada'");
+
+        if ($input && !empty($input['nama'])) {
+            $kaderId = $conn->real_escape_string($input['id'] ?? $input['kader_id'] ?? ('KDR-' . time()));
+            $nama = $conn->real_escape_string(trim($input['nama']));
+            $nik = $conn->real_escape_string(trim($input['nik'] ?? ''));
+            $nia = $conn->real_escape_string(trim($input['nia'] ?? ''));
+            $tempatLahir = $conn->real_escape_string(trim($input['tempatLahir'] ?? ''));
+            $tglLahirRaw = trim($input['tglLahir'] ?? '');
+            $tglLahirSql = $tglLahirRaw ? ("'" . $conn->real_escape_string($tglLahirRaw) . "'") : "NULL";
+            $alamat = $conn->real_escape_string(trim($input['alamat'] ?? '-'));
+            $wa = $conn->real_escape_string(trim($input['wa'] ?? '-'));
+            $email = $conn->real_escape_string(trim($input['email'] ?? ''));
+            $pekerjaan = $conn->real_escape_string(trim($input['pekerjaan'] ?? ''));
+            $kaderisasiKhusus = $conn->real_escape_string(trim($input['kaderisasiKhusus'] ?? 'Belum Ada'));
+            $lembagaVal = is_array($input['lembaga'] ?? null) ? implode(', ', $input['lembaga']) : ($input['lembaga'] ?? 'Ansor');
+            $lembaga = $conn->real_escape_string($lembagaVal ?: 'Ansor');
+            $kaderisasi = $conn->real_escape_string(trim($input['kaderisasi'] ?? 'Belum Kaderisasi'));
+            $jabatan = $conn->real_escape_string(trim($input['jabatan'] ?? 'Anggota'));
+
+            $q = "INSERT INTO `kader` (`kader_id`, `nama`, `nik`, `nia`, `tempat_lahir`, `tgl_lahir`, `alamat`, `wa`, `email`, `pekerjaan`, `kaderisasi_khusus`, `lembaga`, `kaderisasi`, `jabatan`)
+                  VALUES ('$kaderId', '$nama', '$nik', '$nia', '$tempatLahir', $tglLahirSql, '$alamat', '$wa', '$email', '$pekerjaan', '$kaderisasiKhusus', '$lembaga', '$kaderisasi', '$jabatan')
+                  ON DUPLICATE KEY UPDATE
+                  `nama`=VALUES(`nama`), `nik`=VALUES(`nik`), `nia`=VALUES(`nia`), `tempat_lahir`=VALUES(`tempat_lahir`),
+                  `tgl_lahir`=VALUES(`tgl_lahir`), `alamat`=VALUES(`alamat`), `wa`=VALUES(`wa`), `email`=VALUES(`email`),
+                  `pekerjaan`=VALUES(`pekerjaan`), `kaderisasi_khusus`=VALUES(`kaderisasi_khusus`), `lembaga`=VALUES(`lembaga`),
+                  `kaderisasi`=VALUES(`kaderisasi`), `jabatan`=VALUES(`jabatan`)";
+
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Data kader berhasil disimpan'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menyimpan kader: ' . $conn->error];
+            }
+        } else {
+            $response = ['success' => false, 'message' => 'Nama kader wajib diisi'];
+        }
+        break;
+
+    case 'delete_kader':
+        if ($input && !empty($input['id'])) {
+            $kaderId = $conn->real_escape_string($input['id']);
+            $conn->query("DELETE FROM `kader` WHERE `kader_id`='$kaderId'");
+            $response = ['success' => true, 'message' => 'Data kader berhasil dihapus'];
+        }
         break;
 
     case 'get_agenda':

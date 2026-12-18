@@ -2679,6 +2679,90 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // --- TAB 3: PENDATAAN KADER (E-KADER) ---
+  function isPenasehatPrNu(p) {
+    const l = (p.lembaga || "").toLowerCase().trim();
+    const j = (p.jabatan || "").toLowerCase().trim();
+    return l === "penasehat" || j.includes("rois syuriah") || j.includes("tanfidziyah") || j.includes("penasehat pr nu");
+  }
+
+  function mapLembagaPengurusToKader(lembagaStr) {
+    const l = (lembagaStr || "").toLowerCase();
+    if (l.includes("banser")) return ["Banser"];
+    if (l.includes("rijalul")) return ["Rijalul Ansor"];
+    return ["Ansor"];
+  }
+
+  function syncPengurusToKader(saveToApi = false) {
+    const pengurus = state.pengurusList && state.pengurusList.length > 0 ? state.pengurusList : AnsorStore.getPengurus();
+    if (!Array.isArray(pengurus) || pengurus.length === 0) return;
+
+    if (!Array.isArray(state.kaderList)) state.kaderList = [];
+    let changed = false;
+    const toPersist = [];
+
+    pengurus.forEach((p) => {
+      if (!p || !p.nama || isPenasehatPrNu(p)) return;
+
+      const normNama = p.nama.toLowerCase().trim();
+      const targetLembaga = mapLembagaPengurusToKader(p.lembaga);
+      const existing = state.kaderList.find((k) =>
+        (k.pengurusId && String(k.pengurusId) === String(p.id)) ||
+        (k.nama && k.nama.toLowerCase().trim() === normNama)
+      );
+
+      if (!existing) {
+        const newKader = {
+          id: "KDR-P" + p.id,
+          pengurusId: p.id,
+          nama: p.nama.trim(),
+          nik: "",
+          nia: (p.nia && p.nia !== "-") ? p.nia.trim() : "",
+          tempatLahir: "",
+          tglLahir: "",
+          alamat: "-",
+          wa: (p.kontak && p.kontak !== "-") ? p.kontak.trim() : "-",
+          email: "",
+          pekerjaan: "",
+          kaderisasiKhusus: "Belum Ada",
+          lembaga: targetLembaga,
+          kaderisasi: "Belum Kaderisasi",
+          jabatan: p.jabatan || "Pengurus"
+        };
+        state.kaderList.push(newKader);
+        toPersist.push(newKader);
+        changed = true;
+      } else {
+        let itemUpdated = false;
+        if (!existing.pengurusId) { existing.pengurusId = p.id; itemUpdated = true; }
+        if ((!existing.jabatan || existing.jabatan === "Anggota") && p.jabatan) { existing.jabatan = p.jabatan; itemUpdated = true; }
+        if (!existing.nia && p.nia && p.nia !== "-") { existing.nia = p.nia.trim(); itemUpdated = true; }
+        if ((!existing.wa || existing.wa === "-") && p.kontak && p.kontak !== "-") { existing.wa = p.kontak.trim(); itemUpdated = true; }
+        if (!existing.lembaga || existing.lembaga.length === 0) { existing.lembaga = targetLembaga; itemUpdated = true; }
+        if (itemUpdated) {
+          toPersist.push(existing);
+          changed = true;
+        }
+      }
+    });
+
+    if (changed) {
+      AnsorStore.saveKader(state.kaderList);
+      renderKaderTable();
+      updateKaderStats();
+      if (typeof renderLandingStats === "function") renderLandingStats();
+
+      if (saveToApi && toPersist.length > 0) {
+        toPersist.forEach((item) => {
+          fetch("api.php?action=save_kader", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(item)
+          }).catch(() => {});
+        });
+      }
+    }
+  }
+
   function updateKaderStats() {
     const total = state.kaderList.length;
     let ansorCount = 0;
@@ -2805,6 +2889,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (confirm("Yakin ingin menghapus data sahabat ini?")) {
           state.kaderList = state.kaderList.filter((k) => k.id !== id);
           AnsorStore.saveKader(state.kaderList);
+          fetch("api.php?action=delete_kader", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id })
+          }).catch(() => {});
           renderKaderTable();
           updateKaderStats();
         }
@@ -2866,6 +2955,7 @@ document.addEventListener("DOMContentLoaded", () => {
         lembagaChecked.push(cb.value);
       });
 
+      let savedKader = null;
       if (id) {
         const idx = state.kaderList.findIndex((k) => k.id === id);
         if (idx !== -1) {
@@ -2876,6 +2966,7 @@ document.addEventListener("DOMContentLoaded", () => {
             lembaga: lembagaChecked,
             kaderisasi, jabatan
           };
+          savedKader = state.kaderList[idx];
         }
       } else {
         const newKader = {
@@ -2886,10 +2977,18 @@ document.addEventListener("DOMContentLoaded", () => {
           kaderisasi, jabatan
         };
         state.kaderList.unshift(newKader);
+        savedKader = newKader;
         addNotification("Anggota Baru Terdaftar", `Sahabat ${nama} telah masuk dalam basis data.`, "kader");
       }
 
       AnsorStore.saveKader(state.kaderList);
+      if (savedKader) {
+        fetch("api.php?action=save_kader", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(savedKader)
+        }).catch(() => {});
+      }
       renderKaderTable();
       updateKaderStats();
       resetFormKader();
@@ -4254,6 +4353,7 @@ _Wassalamu'alaikum Wr. Wb._
     // Urutkan pengurus
     state.pengurusList.sort((a, b) => (a.urutan || 99) - (b.urutan || 99));
     AnsorStore.savePengurus(state.pengurusList);
+    syncPengurusToKader(true);
     renderPengurusTable();
     renderLandingStats();
     if (typeof syncSignaturesWithStruktur === "function") {
@@ -5061,6 +5161,8 @@ _Wassalamu'alaikum Wr. Wb._
   renderBeritaGrid();
   renderArsipTable();
   updateKaderStats();
+  // Sinkronisasi awal Pengurus (selain Penasehat PR NU) ke E-Kader
+  syncPengurusToKader(false);
   renderKaderTable();
   renderAgendaCards();
   renderKeuangan();
@@ -5496,8 +5598,11 @@ _Wassalamu'alaikum Wr. Wb._
         if (respK.ok) {
           const jsonK = await respK.json();
           if (jsonK && jsonK.success && Array.isArray(jsonK.data)) {
-            state.kaderList = jsonK.data;
-            AnsorStore.saveKader(state.kaderList);
+            if (jsonK.data.length > 0) {
+              state.kaderList = jsonK.data;
+              AnsorStore.saveKader(state.kaderList);
+            }
+            syncPengurusToKader(true);
             renderLandingStats();
           }
         }
