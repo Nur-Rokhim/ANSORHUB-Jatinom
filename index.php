@@ -1,5 +1,11 @@
 <?php
 require_once __DIR__ . '/config.php';
+header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Pragma: no-cache');
+header('Expires: 0');
+$vCss = @filemtime(__DIR__ . '/css/style.css') ?: time();
+$vApp = @filemtime(__DIR__ . '/js/app.js') ?: time();
+$vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -44,7 +50,7 @@ require_once __DIR__ . '/config.php';
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Amiri:wght@700&display=swap" rel="stylesheet">
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=<?= $vCss ?>">
 
   <!-- Anti-Flicker Script: Deteksi Mode Tampilan Sebelum Halaman Render -->
   <script>
@@ -3533,8 +3539,8 @@ require_once __DIR__ . '/config.php';
   </div>
 
   <!-- SCRIPT ENGINE -->
-  <script src="js/app.js"></script>
-  <script src="js/ui.js"></script>
+  <script src="js/app.js?v=<?= $vApp ?>"></script>
+  <script src="js/ui.js?v=<?= $vUi ?>"></script>
 </body>
 </html>
 
