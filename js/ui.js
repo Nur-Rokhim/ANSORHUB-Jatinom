@@ -361,8 +361,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function applyRoleRestrictions() {
     const isAnggota = Boolean(state.currentUser && state.currentUser.role === "Anggota");
 
-    // Daftar tab terlarang untuk Anggota: E-Surat, Agenda, Keuangan, LPJ, Profil, Pengaturan, Dashboard
-    const restrictedTabs = ["tab-surat", "tab-agenda", "tab-keuangan", "tab-lpj", "tab-profil", "tab-pengaturan", "tab-dashboard"];
+    // Daftar tab terlarang untuk Anggota: E-Surat, Agenda, LPJ, Profil, Pengaturan, Dashboard
+    // Anggota boleh: E-Kader, Warta Ansor (lihat), dan Keuangan (lihat kondisi umum saja)
+    const restrictedTabs = ["tab-surat", "tab-agenda", "tab-lpj", "tab-profil", "tab-pengaturan", "tab-dashboard"];
 
     // Sidebar navigation items
     document.querySelectorAll("#sidebar-nav [data-tab]").forEach((item) => {
@@ -409,8 +410,20 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    // Tab Keuangan: Sembunyikan tombol & form Catat Transaksi untuk Anggota (hanya lihat kondisi umum)
+    const btnCatatKas = document.getElementById("btn-buka-form-transaksi");
+    const containerFormKas = document.getElementById("container-form-transaksi");
+    if (btnCatatKas) {
+      if (isAnggota) {
+        btnCatatKas.classList.add("hidden");
+        if (containerFormKas) containerFormKas.classList.add("hidden");
+      } else {
+        btnCatatKas.classList.remove("hidden");
+      }
+    }
+
     // Jika akun Anggota sedang berada di tab yang tidak diizinkan, otomatis alihkan ke E-Kader
-    if (isAnggota && state.activeTab !== "tab-kader" && state.activeTab !== "tab-warta") {
+    if (isAnggota && state.activeTab !== "tab-kader" && state.activeTab !== "tab-warta" && state.activeTab !== "tab-keuangan") {
       switchTab("tab-kader");
     }
   }
@@ -634,7 +647,7 @@ document.addEventListener("DOMContentLoaded", () => {
       role: "Anggota",
       pin,
       email: wa,
-      akses: `Mengisi E-Kader & Melihat Warta Ansor (${banom})`,
+      akses: `Mengisi E-Kader, Melihat Warta Ansor & Keuangan (${banom})`,
       status: "Menunggu",
       badgeColor: "bg-slate-100 text-slate-800 border-slate-300"
     };
@@ -755,8 +768,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function switchTab(tabId) {
     if (state.currentUser && state.currentUser.role === "Anggota") {
-      if (tabId !== "tab-kader" && tabId !== "tab-warta") {
-        alert("Akses Terbatas: Akun Anggota hanya memiliki akses untuk mengisi E-Kader dan melihat Warta Ansor.");
+      if (tabId !== "tab-kader" && tabId !== "tab-warta" && tabId !== "tab-keuangan") {
+        alert("Akses Terbatas: Akun Anggota hanya memiliki akses untuk mengisi E-Kader, melihat Warta Ansor, dan melihat kondisi Keuangan.");
         tabId = "tab-kader";
       }
     }
@@ -3260,9 +3273,14 @@ _Wassalamu'alaikum Wr. Wb._
 
     // Role check warning & button state
     const u = state.currentUser || state.usersList[0];
+    const isAnggota = u.role === "Anggota";
     const isBendaharaOrAdmin = u.role === "Bendahara Ansor" || u.role === "Super Admin" || u.role === "Ketua Ansor";
     const warnEl = document.getElementById("transaksi-role-warning");
     const submitBtn = document.getElementById("btn-submit-transaksi");
+    const btnBukaKas = document.getElementById("btn-buka-form-transaksi");
+    if (btnBukaKas) {
+      btnBukaKas.classList.toggle("hidden", isAnggota);
+    }
     if (warnEl && submitBtn) {
       if (isBendaharaOrAdmin) {
         warnEl.classList.add("hidden");
@@ -3333,10 +3351,14 @@ _Wassalamu'alaikum Wr. Wb._
           ${formatRupiah(saldoRow)}
         </td>
         <td class="py-2.5 px-3 text-center whitespace-nowrap">
-          <div class="flex items-center justify-center gap-1">
-            <button data-id="${t.id}" class="btn-edit-transaksi px-2 py-1 bg-amber-100 text-amber-700 hover:bg-amber-200 rounded text-[11px]" title="Edit Transaksi"><i class="fa-solid fa-pen"></i></button>
-            <button data-id="${t.id}" class="btn-hapus-transaksi px-2 py-1 bg-red-100 text-red-600 hover:bg-red-200 rounded text-[11px]" title="Hapus Transaksi"><i class="fa-solid fa-trash-can"></i></button>
-          </div>
+          ${isAnggota ? `
+            <span class="text-[10px] text-slate-400 italic">Lihat Saja</span>
+          ` : `
+            <div class="flex items-center justify-center gap-1">
+              <button data-id="${t.id}" class="btn-edit-transaksi px-2 py-1 bg-amber-100 text-amber-700 hover:bg-amber-200 rounded text-[11px]" title="Edit Transaksi"><i class="fa-solid fa-pen"></i></button>
+              <button data-id="${t.id}" class="btn-hapus-transaksi px-2 py-1 bg-red-100 text-red-600 hover:bg-red-200 rounded text-[11px]" title="Hapus Transaksi"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          `}
         </td>
       `;
       tbody.appendChild(tr);
@@ -3345,6 +3367,11 @@ _Wassalamu'alaikum Wr. Wb._
     // Wire edit & hapus buttons
     document.querySelectorAll(".btn-edit-transaksi").forEach((b) => {
       b.addEventListener("click", () => {
+        const cur = state.currentUser || state.usersList[0];
+        if (cur.role === "Anggota") {
+          alert("Akses Terbatas: Akun Anggota hanya dapat melihat kondisi keuangan secara umum.");
+          return;
+        }
         const id = b.getAttribute("data-id");
         const t = state.keuanganList.find((x) => x.id === id);
         if (!t) return;

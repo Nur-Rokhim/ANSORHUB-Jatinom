@@ -205,14 +205,14 @@ switch ($action) {
         $namaEsc = $conn->real_escape_string($nama);
         $pinEsc = $conn->real_escape_string($pin);
         $waEsc = $conn->real_escape_string($wa);
-        $aksesEsc = $conn->real_escape_string("Mengisi E-Kader & Melihat Warta Ansor ($banom)");
+        $aksesEsc = $conn->real_escape_string("Mengisi E-Kader, Melihat Warta Ansor & Keuangan ($banom)");
 
         $q = "INSERT INTO `users` (`user_id`, `username`, `nama`, `role`, `pin`, `email`, `akses`, `status`)
               VALUES ('$userId', '$unameEsc', '$namaEsc', 'Anggota', '$pinEsc', '$waEsc', '$aksesEsc', 'Menunggu')";
         if ($conn->query($q)) {
             $response = [
                 'success' => true,
-                'message' => 'Pengajuan akun anggota berhasil dikirim. Menunggu persetujuan Ketua Ansor atau Sekretaris Ansor.',
+                'message' => 'Pengajuan akun anggota berhasil dikirim. Menunggu persetujuan Ketua Ansor, Sekretaris Ansor, atau Super Admin.',
                 'data' => [
                     'user_id' => $userId,
                     'username' => $username,
@@ -220,7 +220,7 @@ switch ($action) {
                     'role' => 'Anggota',
                     'pin' => $pin,
                     'email' => $wa,
-                    'akses' => "Mengisi E-Kader & Melihat Warta Ansor ($banom)",
+                    'akses' => "Mengisi E-Kader, Melihat Warta Ansor & Keuangan ($banom)",
                     'status' => 'Menunggu'
                 ]
             ];
