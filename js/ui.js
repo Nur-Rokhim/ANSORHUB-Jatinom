@@ -5257,83 +5257,7 @@ _Wassalamu'alaikum Wr. Wb._
   document.getElementById("btn-open-backup")?.addEventListener("click", () => modalBackup?.classList.remove("hidden"));
   document.getElementById("btn-close-backup")?.addEventListener("click", () => modalBackup?.classList.add("hidden"));
 
-  // Download Backup JSON
-  document.getElementById("btn-download-backup")?.addEventListener("click", () => {
-    const backupData = {
-      appName: "SAHABAT Jatinom",
-      ranting: state.settings.namaRanting,
-      backupDate: new Date().toISOString(),
-      kader: state.kaderList,
-      agenda: state.agendaList,
-      arsip: state.arsipList,
-      berita: state.beritaList,
-      settings: state.settings,
-      users: state.usersList,
-      signatures: state.signatures,
-      notifikasi: state.notifikasiList,
-      suratCounter: AnsorStore.getNextNomorSurat()
-    };
-
-    const str = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
-    const dl = document.createElement("a");
-    dl.setAttribute("href", str);
-    dl.setAttribute("download", `Backup_SAHABAT_Jatinom_${todayStr}.json`);
-    document.body.appendChild(dl);
-    dl.click();
-    document.body.removeChild(dl);
-  });
-
-  // Restore JSON File
-  document.getElementById("input-restore-file")?.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const json = JSON.parse(evt.target.result);
-        if (json.kader) state.kaderList = json.kader;
-        if (json.agenda) state.agendaList = json.agenda;
-        if (json.arsip) state.arsipList = json.arsip;
-        if (json.berita) state.beritaList = json.berita;
-        if (json.settings) state.settings = json.settings;
-        if (json.users) state.usersList = json.users;
-        if (json.signatures) state.signatures = json.signatures;
-        if (json.notifikasi) state.notifikasiList = json.notifikasi;
-
-        AnsorStore.saveKader(state.kaderList);
-        AnsorStore.saveAgenda(state.agendaList);
-        AnsorStore.saveArsip(state.arsipList);
-        AnsorStore.saveBerita(state.beritaList);
-        AnsorStore.saveSettings(state.settings);
-        AnsorStore.saveUsers(state.usersList);
-        AnsorStore.saveSignatures(state.signatures);
-        AnsorStore.saveNotifikasi(state.notifikasiList);
-
-        if (json.suratCounter) {
-          localStorage.setItem("sahabat_surat_counter", json.suratCounter.toString());
-        }
-
-        alert("Data berhasil dipulihkan dari file cadangan!");
-        modalBackup?.classList.add("hidden");
-        location.reload();
-      } catch (err) {
-        alert("Gagal membaca file JSON. Pastikan format file cadangan valid.");
-      }
-    };
-    reader.readAsText(file);
-  });
-
-  // Reset to default data
-  document.getElementById("btn-reset-data")?.addEventListener("click", () => {
-    if (confirm("Apakah Anda yakin ingin mereset seluruh data kembali ke kondisi awal bawaan Ranting Jatinom?")) {
-      AnsorStore.resetAll();
-      alert("Data berhasil direset!");
-      location.reload();
-    }
-  });
-
-  // Modal Backup Trigger Handlers
+  // Modal Backup Trigger Handlers (Tersinkron ke MySQL & LocalStorage)
   document.getElementById("btn-download-backup-json")?.addEventListener("click", () => {
     const backupData = {
       appName: "SAHABAT Jatinom",
@@ -5343,6 +5267,7 @@ _Wassalamu'alaikum Wr. Wb._
       agenda: state.agendaList,
       arsip: state.arsipList,
       berita: state.beritaList,
+      keuangan: state.keuanganList,
       pengurus: state.pengurusList,
       settings: state.settings,
       users: state.usersList,
@@ -5365,13 +5290,14 @@ _Wassalamu'alaikum Wr. Wb._
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
         const json = JSON.parse(evt.target.result);
         if (json.kader) state.kaderList = json.kader;
         if (json.agenda) state.agendaList = json.agenda;
         if (json.arsip) state.arsipList = json.arsip;
         if (json.berita) state.beritaList = json.berita;
+        if (json.keuangan) state.keuanganList = json.keuangan;
         if (json.pengurus) state.pengurusList = json.pengurus;
         if (json.settings) state.settings = json.settings;
         if (json.users) state.usersList = json.users;
@@ -5382,13 +5308,30 @@ _Wassalamu'alaikum Wr. Wb._
         AnsorStore.saveAgenda(state.agendaList);
         AnsorStore.saveArsip(state.arsipList);
         AnsorStore.saveBerita(state.beritaList);
+        AnsorStore.saveKeuangan(state.keuanganList);
         AnsorStore.savePengurus(state.pengurusList);
         AnsorStore.saveSettings(state.settings);
         AnsorStore.saveUsers(state.usersList);
         AnsorStore.saveSignatures(state.signatures);
         AnsorStore.saveNotifikasi(state.notifikasiList);
 
-        alert("Data berhasil dipulihkan dari file cadangan!");
+        if (json.suratCounter) {
+          localStorage.setItem("sahabat_surat_counter", json.suratCounter.toString());
+        }
+
+        // Sinkronisasi seluruh data hasil restore ke database MySQL
+        const syncJobs = [];
+        (state.pengurusList || []).forEach((item) => syncJobs.push(postApi("save_pengurus", item)));
+        (state.kaderList || []).forEach((item) => syncJobs.push(postApi("save_kader", item)));
+        (state.agendaList || []).forEach((item) => syncJobs.push(postApi("save_agenda", item)));
+        (state.beritaList || []).forEach((item) => syncJobs.push(postApi("save_warta", item)));
+        (state.keuanganList || []).forEach((item) => syncJobs.push(postApi("save_keuangan", item)));
+        (state.arsipList || []).forEach((item) => syncJobs.push(postApi("save_surat", item)));
+        if (syncJobs.length > 0) {
+          await Promise.allSettled(syncJobs);
+        }
+
+        alert("Data berhasil dipulihkan dari file cadangan dan disinkronkan ke database!");
         document.getElementById("modal-backup")?.classList.add("hidden");
         location.reload();
       } catch (err) {
