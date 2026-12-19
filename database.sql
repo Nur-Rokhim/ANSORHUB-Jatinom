@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `nama` VARCHAR(100) NOT NULL,
   `role` VARCHAR(50) NOT NULL,
   `pin` VARCHAR(50) NOT NULL,
+  `pending_pin` VARCHAR(50) DEFAULT NULL,
   `email` VARCHAR(100) DEFAULT NULL,
   `akses` VARCHAR(255) DEFAULT NULL,
   `status` ENUM('Aktif', 'Nonaktif', 'Menunggu', 'Ditolak') DEFAULT 'Aktif',

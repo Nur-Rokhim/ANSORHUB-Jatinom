@@ -358,12 +358,27 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function isPengurusHarian(user) {
+    const r = user?.role || "";
+    return ["Super Admin", "Ketua Ansor", "Sekretaris Ansor", "Sekretaris", "Bendahara Ansor"].includes(r);
+  }
+
+  function postApi(action, payload) {
+    return fetch(`api.php?action=${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).catch(() => null);
+  }
+
   function applyRoleRestrictions() {
     const isAnggota = Boolean(state.currentUser && state.currentUser.role === "Anggota");
+    const isHarian = isPengurusHarian(state.currentUser);
+    const isSuperAdmin = Boolean(state.currentUser && state.currentUser.role === "Super Admin");
 
-    // Daftar tab terlarang untuk Anggota: E-Surat, Agenda, LPJ, Profil, Pengaturan, Dashboard
-    // Anggota boleh: E-Kader, Warta Ansor (lihat), dan Keuangan (lihat kondisi umum saja)
-    const restrictedTabs = ["tab-surat", "tab-agenda", "tab-lpj", "tab-profil", "tab-pengaturan", "tab-dashboard"];
+    // Daftar tab terlarang untuk Anggota: E-Surat, LPJ, Profil
+    // Anggota boleh: Dashboard, Warta Ansor (lihat), E-Kader, Agenda (lihat), Keuangan (lihat), Pengaturan (akun sendiri)
+    const restrictedTabs = ["tab-surat", "tab-lpj", "tab-profil"];
 
     // Sidebar navigation items
     document.querySelectorAll("#sidebar-nav [data-tab]").forEach((item) => {
@@ -410,6 +425,18 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    // Tab Agenda: Hanya Pengurus Harian yang bisa menambah/mengedit agenda
+    const btnTambahAgenda = document.getElementById("btn-tambah-agenda-baru") || document.getElementById("btn-buka-form-agenda");
+    const containerFormAgendaBox = document.getElementById("container-form-agenda");
+    if (btnTambahAgenda) {
+      if (!isHarian) {
+        btnTambahAgenda.classList.add("hidden");
+        if (containerFormAgendaBox) containerFormAgendaBox.classList.add("hidden");
+      } else {
+        btnTambahAgenda.classList.remove("hidden");
+      }
+    }
+
     // Tab Keuangan: Sembunyikan tombol & form Catat Transaksi untuk Anggota (hanya lihat kondisi umum)
     const btnCatatKas = document.getElementById("btn-buka-form-transaksi");
     const containerFormKas = document.getElementById("container-form-transaksi");
@@ -422,9 +449,16 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // Jika akun Anggota sedang berada di tab yang tidak diizinkan, otomatis alihkan ke E-Kader
-    if (isAnggota && state.activeTab !== "tab-kader" && state.activeTab !== "tab-warta" && state.activeTab !== "tab-keuangan") {
-      switchTab("tab-kader");
+    // Tab Pengaturan: Sembunyikan form sekretariat & zona reset data untuk non-Super Admin/Pengurus Harian
+    const formSettingsUmum = document.getElementById("form-settings-umum")?.closest(".bg-white");
+    const btnResetAllData = document.getElementById("btn-reset-all-data")?.closest(".bg-white");
+    if (formSettingsUmum) formSettingsUmum.classList.toggle("hidden", isAnggota);
+    if (btnResetAllData) btnResetAllData.classList.toggle("hidden", !isSuperAdmin);
+
+    // Jika akun Anggota sedang berada di tab yang tidak diizinkan, otomatis alihkan ke Dashboard
+    const allowedAnggotaTabs = ["tab-dashboard", "tab-kader", "tab-warta", "tab-agenda", "tab-keuangan", "tab-pengaturan"];
+    if (isAnggota && !allowedAnggotaTabs.includes(state.activeTab)) {
+      switchTab("tab-dashboard");
     }
   }
 
@@ -436,6 +470,7 @@ document.addEventListener("DOMContentLoaded", () => {
     applyRoleRestrictions();
     modalLoginPortal.classList.add("hidden");
     switchToAppMode();
+    switchTab("tab-dashboard");
     addNotification("Sesi Masuk Berhasil", `Anda masuk sebagai ${user.role}.`, "info");
     if (typeof renderKeuangan === "function") renderKeuangan();
   }
@@ -768,9 +803,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function switchTab(tabId) {
     if (state.currentUser && state.currentUser.role === "Anggota") {
-      if (tabId !== "tab-kader" && tabId !== "tab-warta" && tabId !== "tab-keuangan") {
-        alert("Akses Terbatas: Akun Anggota hanya memiliki akses untuk mengisi E-Kader, melihat Warta Ansor, dan melihat kondisi Keuangan.");
-        tabId = "tab-kader";
+      const allowedAnggotaTabs = ["tab-dashboard", "tab-kader", "tab-warta", "tab-agenda", "tab-keuangan", "tab-pengaturan"];
+      if (!allowedAnggotaTabs.includes(tabId)) {
+        alert("Akses Terbatas: Menu ini hanya dapat diakses oleh Pengurus Ranting.");
+        tabId = "tab-dashboard";
       }
     }
 
@@ -960,6 +996,7 @@ document.addEventListener("DOMContentLoaded", () => {
         gambar = "https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=800&q=80";
       }
 
+      let savedBerita = null;
       if (id) {
         // Mode Update / Edit
         const idx = state.beritaList.findIndex((b) => b.id === id);
@@ -968,6 +1005,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ...state.beritaList[idx],
             judul, kategori, tanggal, penulis, ringkasan, isi, gambar
           };
+          savedBerita = state.beritaList[idx];
           addNotification("Warta Diperbarui", `Warta "${judul}" berhasil diupdate.`, "warta");
           alert("Warta Ansor berhasil diperbarui!");
         }
@@ -978,11 +1016,13 @@ document.addEventListener("DOMContentLoaded", () => {
           judul, kategori, tanggal, penulis, ringkasan, isi, gambar
         };
         state.beritaList.unshift(baru);
+        savedBerita = baru;
         addNotification("Warta Baru Ranting", judul, "warta");
         alert("Warta Ansor baru berhasil dipublikasikan!");
       }
 
       AnsorStore.saveBerita(state.beritaList);
+      if (savedBerita) postApi("save_warta", savedBerita);
       renderBeritaGrid();
       if (typeof renderLandingWarta === "function") renderLandingWarta();
       if (typeof renderLandingStats === "function") renderLandingStats();
@@ -1106,6 +1146,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (confirm("Hapus artikel warta ini?")) {
           state.beritaList = state.beritaList.filter((x) => x.id !== id);
           AnsorStore.saveBerita(state.beritaList);
+          postApi("delete_warta", { id });
           renderBeritaGrid();
           if (typeof renderLandingWarta === "function") renderLandingWarta();
           if (typeof renderLandingStats === "function") renderLandingStats();
@@ -2548,6 +2589,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     state.arsipList.unshift(baru);
     AnsorStore.saveArsip(state.arsipList);
+    postApi("save_surat", baru);
     AnsorStore.incrementNomorSurat();
 
     addNotification("Arsip Surat Keluar", `Nomor ${nomor} perihal "${perihal}" berhasil disimpan.`, "surat");
@@ -2620,6 +2662,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (confirm("Hapus catatan surat ini dari arsip?")) {
           state.arsipList = state.arsipList.filter((a) => a.id !== id);
           AnsorStore.saveArsip(state.arsipList);
+          postApi("delete_surat", { id });
           renderArsipTable();
         }
       });
@@ -3119,6 +3162,10 @@ document.addEventListener("DOMContentLoaded", () => {
   if (formAgenda) {
     formAgenda.addEventListener("submit", (e) => {
       e.preventDefault();
+      if (!isPengurusHarian(state.currentUser)) {
+        alert("Akses Terbatas: Hanya Pengurus Harian (Ketua, Sekretaris, Bendahara, Super Admin) yang dapat mengisi atau mengubah agenda.");
+        return;
+      }
       const judul = document.getElementById("agenda-judul").value.trim();
       const kategori = document.getElementById("agenda-kategori").value;
       const tanggal = document.getElementById("agenda-tanggal").value;
@@ -3135,6 +3182,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       state.agendaList.unshift(baru);
       AnsorStore.saveAgenda(state.agendaList);
+      postApi("save_agenda", baru);
       addNotification("Agenda Baru Dibuat", `${judul} pada ${tanggal}`, "agenda");
       renderAgendaCards();
       formAgenda.reset();
@@ -3234,7 +3282,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <span>Share WA</span>
           </button>
 
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1 ${isPengurusHarian(state.currentUser) ? '' : 'hidden'}">
             <button data-id="${a.id}" class="btn-toggle-status-agenda px-2 py-1 text-xs font-semibold rounded ${a.status === "Selesai" ? "text-amber-700 hover:bg-amber-50" : "text-emerald-700 hover:bg-emerald-50"}" title="Ganti Status">
               <i class="fa-solid fa-rotate"></i>
             </button>
@@ -3282,11 +3330,16 @@ _Wassalamu'alaikum Wr. Wb._
 
     document.querySelectorAll(".btn-toggle-status-agenda").forEach((b) => {
       b.addEventListener("click", () => {
+        if (!isPengurusHarian(state.currentUser)) {
+          alert("Akses Terbatas: Hanya Pengurus Harian yang dapat mengubah status agenda.");
+          return;
+        }
         const id = b.getAttribute("data-id");
         const a = state.agendaList.find((x) => x.id === id);
         if (a) {
           a.status = a.status === "Mendatang" ? "Selesai" : "Mendatang";
           AnsorStore.saveAgenda(state.agendaList);
+          postApi("save_agenda", a);
           renderAgendaCards();
         }
       });
@@ -3294,10 +3347,15 @@ _Wassalamu'alaikum Wr. Wb._
 
     document.querySelectorAll(".btn-hapus-agenda").forEach((b) => {
       b.addEventListener("click", () => {
+        if (!isPengurusHarian(state.currentUser)) {
+          alert("Akses Terbatas: Hanya Pengurus Harian yang dapat menghapus agenda.");
+          return;
+        }
         const id = b.getAttribute("data-id");
         if (confirm("Hapus jadwal agenda kegiatan ini?")) {
           state.agendaList = state.agendaList.filter((x) => x.id !== id);
           AnsorStore.saveAgenda(state.agendaList);
+          postApi("delete_agenda", { id });
           renderAgendaCards();
         }
       });
@@ -3498,6 +3556,7 @@ _Wassalamu'alaikum Wr. Wb._
         if (confirm("Hapus catatan transaksi kas ini dari pembukuan?")) {
           state.keuanganList = state.keuanganList.filter((x) => x.id !== id);
           AnsorStore.saveKeuangan(state.keuanganList);
+          postApi("delete_keuangan", { id });
           renderKeuangan();
           addNotification("Transaksi Dihapus", "Satu catatan transaksi kas berhasil dihapus dari buku pembukuan.", "info");
         }
@@ -3527,6 +3586,7 @@ _Wassalamu'alaikum Wr. Wb._
       return;
     }
 
+    let savedTrx = null;
     if (id) {
       const idx = state.keuanganList.findIndex((x) => x.id === id);
       if (idx !== -1) {
@@ -3534,6 +3594,7 @@ _Wassalamu'alaikum Wr. Wb._
           ...state.keuanganList[idx],
           tanggal, jenis, kategori, jumlah, keterangan, pj
         };
+        savedTrx = state.keuanganList[idx];
         addNotification("Transaksi Kas Diperbarui", `${kategori} sejumlah ${formatRupiah(jumlah)} telah diperbarui.`, "keuangan");
       }
     } else {
@@ -3542,10 +3603,12 @@ _Wassalamu'alaikum Wr. Wb._
         tanggal, jenis, kategori, jumlah, keterangan, pj
       };
       state.keuanganList.unshift(newTrx);
+      savedTrx = newTrx;
       addNotification("Kas Baru Dicatat", `${jenis === "pemasukan" ? "Pemasukan" : "Pengeluaran"} ${kategori} ${formatRupiah(jumlah)} dicatat oleh ${pj}.`, "keuangan");
     }
 
     AnsorStore.saveKeuangan(state.keuanganList);
+    if (savedTrx) postApi("save_keuangan", savedTrx);
     renderKeuangan();
     resetFormTransaksi();
     containerFormTransaksi?.classList.add("hidden");
@@ -4394,20 +4457,24 @@ _Wassalamu'alaikum Wr. Wb._
     container.innerHTML = "";
 
     const isSuperAdmin = Boolean(state.currentUser && state.currentUser.role === "Super Admin");
+    const isAnggotaCur = Boolean(state.currentUser && state.currentUser.role === "Anggota");
     const coreUsers = state.usersList.filter((u) => u.role !== "Anggota");
     const visibleUsers = isSuperAdmin
       ? coreUsers
+      : isAnggotaCur
+      ? state.usersList.filter((u) => u.username === state.currentUser.username || u.id === state.currentUser.id)
       : coreUsers.filter((u) => state.currentUser && (u.username === state.currentUser.username || u.id === state.currentUser.id));
 
     const headerTitle = document.getElementById("judul-daftar-akun");
     if (headerTitle) {
       headerTitle.textContent = isSuperAdmin
         ? `Daftar ${visibleUsers.length} Akun Pengurus Ranting Terdaftar:`
-        : `Akun Pengurus Aktif (Milik Anda):`;
+        : `Akun Aktif (Milik Anda):`;
     }
 
     visibleUsers.forEach((u) => {
-      const isCurrent = state.currentUser && state.currentUser.id === u.id;
+      const isCurrent = state.currentUser && (state.currentUser.id === u.id || state.currentUser.username === u.username);
+      const hasPendingPass = Boolean(u.pending_pin);
 
       const card = document.createElement("div");
       card.className = `p-5 rounded-2xl border transition relative overflow-hidden bg-white shadow-sm flex flex-col justify-between ${isCurrent ? "border-2 border-ansor ring-2 ring-ansor/20" : "border-slate-200"}`;
@@ -4424,6 +4491,18 @@ _Wassalamu'alaikum Wr. Wb._
             <h4 class="font-bold text-slate-800 text-sm">${u.nama}</h4>
             <div class="text-[11px] font-mono text-slate-500 mt-0.5">@${u.username} &bull; PIN: ${isSuperAdmin ? `<span class="font-bold text-slate-700">${u.pin}</span>` : "••••"}</div>
             <p class="text-[11px] text-slate-600 mt-1">${u.akses}</p>
+            ${hasPendingPass ? `
+              <div class="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1.5">
+                <div class="font-bold flex items-center gap-1"><i class="fa-solid fa-clock text-amber-600"></i> Permohonan Ubah Password</div>
+                ${isSuperAdmin ? `
+                  <div class="font-mono text-[10.5px]">Password diajukan: <strong>${u.pending_pin}</strong></div>
+                  <div class="flex items-center gap-1.5 pt-1">
+                    <button data-uid="${u.user_id || u.id}" class="btn-approve-pass-req flex-1 py-1 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold">Setujui</button>
+                    <button data-uid="${u.user_id || u.id}" class="btn-reject-pass-req py-1 px-2 rounded bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10.5px] font-bold">Tolak</button>
+                  </div>
+                ` : `<div class="text-[10px] text-amber-700">Menunggu persetujuan Super Admin</div>`}
+              </div>
+            ` : ""}
           </div>
         </div>
 
@@ -4443,6 +4522,11 @@ _Wassalamu'alaikum Wr. Wb._
           <button data-id="${u.id}" class="btn-edit-user-pin text-xs px-2.5 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-semibold flex items-center gap-1 transition" title="Ubah Sandi / PIN Akun (Khusus Super Admin)">
             <i class="fa-solid fa-key text-[10px]"></i>
             <span>Ubah PIN</span>
+          </button>
+          ` : (u.role !== "Super Admin" && isCurrent) ? `
+          <button data-uid="${u.user_id || u.id}" class="btn-request-pass-change text-xs px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-semibold flex items-center gap-1 transition" title="Ajukan permohonan ubah password ke Super Admin">
+            <i class="fa-solid fa-key text-[10px]"></i>
+            <span>Ajukan Ubah Sandi</span>
           </button>
           ` : `
           <span class="text-[11px] text-slate-400 font-medium flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 border border-slate-200 select-none cursor-not-allowed" title="Pengaturan kata sandi/PIN hanya dapat dilakukan oleh Super Admin">
@@ -4508,6 +4592,55 @@ _Wassalamu'alaikum Wr. Wb._
           alert(`Kata Sandi / PIN untuk akun ${found.role} berhasil diperbarui oleh Super Admin!`);
         }
       });
+    });
+
+    // Ajukan Permohonan Ubah Password (Semua Akun selain Super Admin)
+    document.querySelectorAll(".btn-request-pass-change").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uid = btn.getAttribute("data-uid");
+        const found = state.usersList.find((x) => (x.user_id || x.id) === uid);
+        if (!found || found.role === "Super Admin") return;
+
+        const newPin = prompt(`Masukkan Password / PIN baru yang ingin Anda ajukan untuk akun ${found.nama} (@${found.username}):`);
+        if (newPin && newPin.trim()) {
+          found.pending_pin = newPin.trim();
+          AnsorStore.saveUsers(state.usersList);
+          await postApi("request_password_change", { user_id: found.user_id || found.id, new_pin: newPin.trim() });
+          addNotification("Permohonan Ubah Sandi", `${found.nama} (@${found.username}) mengajukan perubahan password.`, "info");
+          renderUserCards();
+          alert("Permohonan ubah password berhasil dikirim dan menunggu persetujuan Super Admin!");
+        }
+      });
+    });
+
+    // Persetujuan / Penolakan Permohonan Ubah Password (Khusus Super Admin)
+    async function handlePassRequest(uid, decision) {
+      if (!isSuperAdmin) return;
+      const found = state.usersList.find((x) => (x.user_id || x.id) === uid);
+      if (!found || !found.pending_pin) return;
+
+      await postApi("handle_password_request", {
+        user_id: found.user_id || found.id,
+        decision,
+        caller_role: state.currentUser.role
+      });
+
+      if (decision === "approve") {
+        found.pin = found.pending_pin;
+        found.pending_pin = null;
+        addNotification("Password Disetujui", `Password baru untuk ${found.nama} (@${found.username}) telah diaktifkan.`, "info");
+      } else {
+        found.pending_pin = null;
+      }
+      AnsorStore.saveUsers(state.usersList);
+      renderUserCards();
+    }
+
+    container.querySelectorAll(".btn-approve-pass-req").forEach((b) => {
+      b.addEventListener("click", () => handlePassRequest(b.getAttribute("data-uid"), "approve"));
+    });
+    container.querySelectorAll(".btn-reject-pass-req").forEach((b) => {
+      b.addEventListener("click", () => handlePassRequest(b.getAttribute("data-uid"), "reject"));
     });
 
     renderAnggotaAccountsSection();
@@ -4602,6 +4735,15 @@ _Wassalamu'alaikum Wr. Wb._
                   <span>Lihat</span>
                 </button>
               </div>
+              ${u.pending_pin ? `
+                <div class="mt-1.5 p-2 rounded-lg bg-blue-50 border border-blue-200 text-[10.5px] text-blue-900 space-y-1">
+                  <div class="font-bold">Ajuan Ubah Sandi: <span class="font-mono">${u.pending_pin}</span></div>
+                  <div class="flex gap-1.5">
+                    <button data-uid="${uid}" class="btn-approve-anggota-pass flex-1 py-1 rounded bg-emerald-600 text-white font-bold">Setujui</button>
+                    <button data-uid="${uid}" class="btn-reject-anggota-pass py-1 px-2 rounded bg-red-50 text-red-700 border border-red-200 font-bold">Tolak</button>
+                  </div>
+                </div>
+              ` : ""}
             ` : `
               <div class="text-[11px] font-mono text-slate-400 mt-1">Sandi: ••••••</div>
             `}
@@ -4724,6 +4866,30 @@ _Wassalamu'alaikum Wr. Wb._
           renderUserCards();
           alert(`Password untuk anggota ${found.nama} (@${found.username}) berhasil direset oleh Super Admin!`);
         }
+      });
+    });
+
+    activeBox.querySelectorAll(".btn-approve-anggota-pass").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const uid = b.getAttribute("data-uid");
+        const found = state.usersList.find((x) => (x.user_id || x.id) === uid);
+        if (!found || !found.pending_pin || !isSuperAdmin) return;
+        await postApi("handle_password_request", { user_id: uid, decision: "approve", caller_role: state.currentUser.role });
+        found.pin = found.pending_pin;
+        found.pending_pin = null;
+        AnsorStore.saveUsers(state.usersList);
+        renderUserCards();
+      });
+    });
+    activeBox.querySelectorAll(".btn-reject-anggota-pass").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const uid = b.getAttribute("data-uid");
+        const found = state.usersList.find((x) => (x.user_id || x.id) === uid);
+        if (!found || !isSuperAdmin) return;
+        await postApi("handle_password_request", { user_id: uid, decision: "reject", caller_role: state.currentUser.role });
+        found.pending_pin = null;
+        AnsorStore.saveUsers(state.usersList);
+        renderUserCards();
       });
     });
   }
@@ -5557,73 +5723,75 @@ _Wassalamu'alaikum Wr. Wb._
         // Fallback LocalStorage
       }
 
-      // Sinkronisasi data Pengurus Real dari database MySQL
-      try {
-        const respP = await fetch("api.php?action=get_pengurus");
-        if (respP.ok) {
-          const jsonP = await respP.json();
-          if (jsonP && jsonP.success && Array.isArray(jsonP.data)) {
-            state.pengurusList = jsonP.data;
-            AnsorStore.savePengurus(state.pengurusList);
-            renderLandingStats();
-            renderLandingPengurus(landingActivePengurusBanom);
-            if (typeof renderPengurusTable === "function") renderPengurusTable();
-            if (typeof syncSignaturesWithStruktur === "function") syncSignaturesWithStruktur(false);
-            if (typeof renderPejabatDropdowns === "function") renderPejabatDropdowns();
+      // Helper sinkronisasi dua arah yang aman (tidak pernah menghapus data lokal jika DB masih kosong)
+      async function syncCollection(getAction, saveAction, localList, saveLocalFn) {
+        try {
+          const resp = await fetch(`api.php?action=${getAction}`);
+          if (!resp.ok) return localList;
+          const json = await resp.json();
+          if (!json || !json.success || !Array.isArray(json.data)) return localList;
+
+          const remoteList = json.data;
+          if (remoteList.length === 0 && Array.isArray(localList) && localList.length > 0 && saveAction) {
+            // DB kosong tapi data lokal ada -> unggah data lokal ke MySQL agar sinkron antar perangkat
+            localList.forEach((item) => postApi(saveAction, item));
+            return localList;
           }
+
+          if (remoteList.length > 0) {
+            // Gabungkan item lokal yang mungkin belum sempat terkirim ke DB
+            const merged = [...remoteList];
+            if (Array.isArray(localList) && saveAction) {
+              localList.forEach((loc) => {
+                const exists = merged.some((rem) => String(rem.id) === String(loc.id));
+                if (!exists) {
+                  merged.unshift(loc);
+                  postApi(saveAction, loc);
+                }
+              });
+            }
+            saveLocalFn(merged);
+            return merged;
+          }
+          return localList;
+        } catch (e) {
+          return localList;
         }
-      } catch (errSync) {
-        // Fallback LocalStorage
       }
+
+      // Sinkronisasi data Pengurus Real dari database MySQL
+      state.pengurusList = await syncCollection("get_pengurus", "save_pengurus", state.pengurusList, (l) => AnsorStore.savePengurus(l));
+      renderLandingStats();
+      renderLandingPengurus(landingActivePengurusBanom);
+      if (typeof renderPengurusTable === "function") renderPengurusTable();
+      if (typeof syncSignaturesWithStruktur === "function") syncSignaturesWithStruktur(false);
+      if (typeof renderPejabatDropdowns === "function") renderPejabatDropdowns();
 
       // Sinkronisasi data Warta Real dari database MySQL
-      try {
-        const respW = await fetch("api.php?action=get_warta");
-        if (respW.ok) {
-          const jsonW = await respW.json();
-          if (jsonW && jsonW.success && Array.isArray(jsonW.data)) {
-            state.beritaList = jsonW.data;
-            AnsorStore.saveBerita(state.beritaList);
-            renderLandingStats();
-            renderLandingWarta(landingActiveWartaKategori, landingSearchWartaKeyword);
-          }
-        }
-      } catch (errW) {
-        // Fallback LocalStorage
-      }
+      state.beritaList = await syncCollection("get_warta", "save_warta", state.beritaList, (l) => AnsorStore.saveBerita(l));
+      renderBeritaGrid();
+      renderLandingWarta(landingActiveWartaKategori, landingSearchWartaKeyword);
 
       // Sinkronisasi data Kader Real dari database MySQL
-      try {
-        const respK = await fetch("api.php?action=get_kader");
-        if (respK.ok) {
-          const jsonK = await respK.json();
-          if (jsonK && jsonK.success && Array.isArray(jsonK.data)) {
-            if (jsonK.data.length > 0) {
-              state.kaderList = jsonK.data;
-              AnsorStore.saveKader(state.kaderList);
-            }
-            syncPengurusToKader(true);
-            renderLandingStats();
-          }
-        }
-      } catch (errK) {
-        // Fallback LocalStorage
-      }
+      state.kaderList = await syncCollection("get_kader", "save_kader", state.kaderList, (l) => AnsorStore.saveKader(l));
+      syncPengurusToKader(true);
+      renderKaderTable();
+      updateKaderStats();
 
       // Sinkronisasi data Agenda Real dari database MySQL
-      try {
-        const respA = await fetch("api.php?action=get_agenda");
-        if (respA.ok) {
-          const jsonA = await respA.json();
-          if (jsonA && jsonA.success && Array.isArray(jsonA.data)) {
-            state.agendaList = jsonA.data;
-            AnsorStore.saveAgenda(state.agendaList);
-            renderLandingStats();
-          }
-        }
-      } catch (errA) {
-        // Fallback LocalStorage
-      }
+      state.agendaList = await syncCollection("get_agenda", "save_agenda", state.agendaList, (l) => AnsorStore.saveAgenda(l));
+      renderAgendaCards();
+
+      // Sinkronisasi data Keuangan Real dari database MySQL
+      state.keuanganList = await syncCollection("get_keuangan", "save_keuangan", state.keuanganList, (l) => AnsorStore.saveKeuangan(l));
+      renderKeuangan();
+
+      // Sinkronisasi data Arsip Surat Real dari database MySQL
+      state.arsipList = await syncCollection("get_surat", "save_surat", state.arsipList, (l) => AnsorStore.saveArsip(l));
+      renderArsipTable();
+
+      renderLandingStats();
+      renderDashboard();
     }
   });
 });

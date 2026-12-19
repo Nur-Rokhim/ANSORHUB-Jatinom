@@ -1878,6 +1878,14 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
                       <input type="checkbox" name="kader-kaderisasi" value="SUSBANPIM" class="rounded text-red-600 focus:ring-red-500">
                       <span>SUSBANPIM</span>
                     </label>
+                    <label class="flex items-center gap-1.5 hover:text-blue-700 cursor-pointer">
+                      <input type="checkbox" name="kader-kaderisasi" value="Dirosah Ula" class="rounded text-blue-600 focus:ring-blue-500">
+                      <span>Dirosah Ula (MDS RA)</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 hover:text-blue-700 cursor-pointer">
+                      <input type="checkbox" name="kader-kaderisasi" value="Dirosah Wustho" class="rounded text-blue-600 focus:ring-blue-500">
+                      <span>Dirosah Wustho (MDS RA)</span>
+                    </label>
                   </div>
                 </div>
 
@@ -1978,6 +1986,8 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
                 <option value="PKD">PKD (Ansor)</option>
                 <option value="DIKLATSAR">DIKLATSAR (Banser)</option>
                 <option value="SUSBALAN">SUSBALAN (Banser Lanjutan)</option>
+                <option value="Dirosah Ula">Dirosah Ula (MDS Rijalul Ansor)</option>
+                <option value="Dirosah Wustho">Dirosah Wustho (MDS Rijalul Ansor)</option>
                 <option value="Belum Kaderisasi">Belum Kaderisasi</option>
               </select>
             </div>

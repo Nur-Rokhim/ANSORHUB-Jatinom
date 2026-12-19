@@ -105,7 +105,8 @@ switch ($action) {
         break;
 
     case 'get_users':
-        $res = $conn->query("SELECT `id`, `user_id`, `username`, `nama`, `role`, `pin`, `email`, `akses`, `status` FROM `users`");
+        @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `pending_pin` VARCHAR(50) DEFAULT NULL");
+        $res = $conn->query("SELECT `id`, `user_id`, `username`, `nama`, `role`, `pin`, `pending_pin`, `email`, `akses`, `status` FROM `users`");
         $data = [];
         if ($res) {
             while ($row = $res->fetch_assoc()) {
@@ -194,14 +195,59 @@ switch ($action) {
         break;
 
     case 'get_agenda':
-        $res = $conn->query("SELECT * FROM `agenda` ORDER BY `tanggal` ASC");
+        $res = $conn->query("SELECT * FROM `agenda` ORDER BY `tanggal` ASC, `id` DESC");
         $data = [];
         if ($res) {
             while ($row = $res->fetch_assoc()) {
-                $data[] = $row;
+                $data[] = [
+                    'id' => $row['agenda_id'] ?: ('AGD-' . $row['id']),
+                    'agenda_id' => $row['agenda_id'],
+                    'judul' => $row['judul'],
+                    'kategori' => $row['kategori'],
+                    'tanggal' => $row['tanggal'],
+                    'waktu' => $row['waktu'],
+                    'tempat' => $row['tempat'],
+                    'tuanRumah' => $row['tuan_rumah'] ?? '',
+                    'keterangan' => $row['keterangan'] ?? '',
+                    'status' => $row['status'] ?? 'Mendatang'
+                ];
             }
         }
         $response = ['success' => true, 'data' => $data];
+        break;
+
+    case 'save_agenda':
+        if ($input && !empty($input['judul'])) {
+            $agendaId = $conn->real_escape_string($input['id'] ?? $input['agenda_id'] ?? ('AGD-' . time()));
+            $judul = $conn->real_escape_string(trim($input['judul']));
+            $kategori = $conn->real_escape_string(trim($input['kategori'] ?? 'Ansor'));
+            $tanggal = $conn->real_escape_string(trim($input['tanggal'] ?? date('Y-m-d')));
+            $waktu = $conn->real_escape_string(trim($input['waktu'] ?? '19.30 WIB'));
+            $tempat = $conn->real_escape_string(trim($input['tempat'] ?? '-'));
+            $tuanRumah = $conn->real_escape_string(trim($input['tuanRumah'] ?? $input['tuan_rumah'] ?? ''));
+            $keterangan = $conn->real_escape_string(trim($input['keterangan'] ?? ''));
+            $status = ($input['status'] ?? '') === 'Selesai' ? 'Selesai' : 'Mendatang';
+
+            $q = "INSERT INTO `agenda` (`agenda_id`, `judul`, `kategori`, `tanggal`, `waktu`, `tempat`, `tuan_rumah`, `keterangan`, `status`)
+                  VALUES ('$agendaId', '$judul', '$kategori', '$tanggal', '$waktu', '$tempat', '$tuanRumah', '$keterangan', '$status')
+                  ON DUPLICATE KEY UPDATE
+                  `judul`=VALUES(`judul`), `kategori`=VALUES(`kategori`), `tanggal`=VALUES(`tanggal`),
+                  `waktu`=VALUES(`waktu`), `tempat`=VALUES(`tempat`), `tuan_rumah`=VALUES(`tuan_rumah`),
+                  `keterangan`=VALUES(`keterangan`), `status`=VALUES(`status`)";
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Agenda berhasil disimpan'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menyimpan agenda: ' . $conn->error];
+            }
+        }
+        break;
+
+    case 'delete_agenda':
+        if ($input && !empty($input['id'])) {
+            $agendaId = $conn->real_escape_string($input['id']);
+            $conn->query("DELETE FROM `agenda` WHERE `agenda_id`='$agendaId'");
+            $response = ['success' => true, 'message' => 'Agenda berhasil dihapus'];
+        }
         break;
 
     case 'get_warta':
@@ -209,10 +255,52 @@ switch ($action) {
         $data = [];
         if ($res) {
             while ($row = $res->fetch_assoc()) {
-                $data[] = $row;
+                $data[] = [
+                    'id' => $row['warta_id'] ?: ('NWS-' . $row['id']),
+                    'warta_id' => $row['warta_id'],
+                    'judul' => $row['judul'],
+                    'kategori' => $row['kategori'],
+                    'tanggal' => $row['tanggal'],
+                    'penulis' => $row['penulis'],
+                    'ringkasan' => $row['ringkasan'],
+                    'isi' => $row['isi'],
+                    'gambar' => $row['gambar'] ?? ''
+                ];
             }
         }
         $response = ['success' => true, 'data' => $data];
+        break;
+
+    case 'save_warta':
+        if ($input && !empty($input['judul'])) {
+            $wartaId = $conn->real_escape_string($input['id'] ?? $input['warta_id'] ?? ('NWS-' . time()));
+            $judul = $conn->real_escape_string(trim($input['judul']));
+            $kategori = $conn->real_escape_string(trim($input['kategori'] ?? 'GP Ansor'));
+            $tanggal = $conn->real_escape_string(trim($input['tanggal'] ?? date('Y-m-d')));
+            $penulis = $conn->real_escape_string(trim($input['penulis'] ?? 'Tim Media'));
+            $ringkasan = $conn->real_escape_string(trim($input['ringkasan'] ?? ''));
+            $isi = $conn->real_escape_string(trim($input['isi'] ?? $ringkasan));
+            $gambar = $conn->real_escape_string(trim($input['gambar'] ?? ''));
+
+            $q = "INSERT INTO `warta` (`warta_id`, `judul`, `kategori`, `tanggal`, `penulis`, `ringkasan`, `isi`, `gambar`)
+                  VALUES ('$wartaId', '$judul', '$kategori', '$tanggal', '$penulis', '$ringkasan', '$isi', '$gambar')
+                  ON DUPLICATE KEY UPDATE
+                  `judul`=VALUES(`judul`), `kategori`=VALUES(`kategori`), `tanggal`=VALUES(`tanggal`),
+                  `penulis`=VALUES(`penulis`), `ringkasan`=VALUES(`ringkasan`), `isi`=VALUES(`isi`), `gambar`=VALUES(`gambar`)";
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Warta berhasil disimpan'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menyimpan warta: ' . $conn->error];
+            }
+        }
+        break;
+
+    case 'delete_warta':
+        if ($input && !empty($input['id'])) {
+            $wartaId = $conn->real_escape_string($input['id']);
+            $conn->query("DELETE FROM `warta` WHERE `warta_id`='$wartaId'");
+            $response = ['success' => true, 'message' => 'Warta berhasil dihapus'];
+        }
         break;
 
     case 'get_surat':
@@ -220,10 +308,52 @@ switch ($action) {
         $data = [];
         if ($res) {
             while ($row = $res->fetch_assoc()) {
-                $data[] = $row;
+                $data[] = [
+                    'id' => $row['surat_id'] ?: ('ARS-' . $row['id']),
+                    'surat_id' => $row['surat_id'],
+                    'nomorSurat' => $row['nomor_surat'],
+                    'jenis' => $row['jenis'],
+                    'sifat' => $row['sifat'] ?? '01',
+                    'tglSurat' => $row['tgl_surat'],
+                    'tujuan' => $row['tujuan'],
+                    'perihal' => $row['perihal'],
+                    'tipe' => $row['tipe'] ?? 'Keluar'
+                ];
             }
         }
         $response = ['success' => true, 'data' => $data];
+        break;
+
+    case 'save_surat':
+        if ($input && !empty($input['nomorSurat'])) {
+            $suratId = $conn->real_escape_string($input['id'] ?? $input['surat_id'] ?? ('ARS-' . time()));
+            $nomorSurat = $conn->real_escape_string(trim($input['nomorSurat']));
+            $jenis = $conn->real_escape_string(trim($input['jenis'] ?? 'SU'));
+            $sifat = $conn->real_escape_string(trim($input['sifat'] ?? '01'));
+            $tglSurat = $conn->real_escape_string(trim($input['tglSurat'] ?? date('Y-m-d')));
+            $tujuan = $conn->real_escape_string(trim($input['tujuan'] ?? '-'));
+            $perihal = $conn->real_escape_string(trim($input['perihal'] ?? '-'));
+            $tipe = ($input['tipe'] ?? '') === 'Masuk' ? 'Masuk' : 'Keluar';
+
+            $q = "INSERT INTO `surat` (`surat_id`, `nomor_surat`, `jenis`, `sifat`, `tgl_surat`, `tujuan`, `perihal`, `tipe`)
+                  VALUES ('$suratId', '$nomorSurat', '$jenis', '$sifat', '$tglSurat', '$tujuan', '$perihal', '$tipe')
+                  ON DUPLICATE KEY UPDATE
+                  `nomor_surat`=VALUES(`nomor_surat`), `jenis`=VALUES(`jenis`), `sifat`=VALUES(`sifat`),
+                  `tgl_surat`=VALUES(`tgl_surat`), `tujuan`=VALUES(`tujuan`), `perihal`=VALUES(`perihal`), `tipe`=VALUES(`tipe`)";
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Arsip surat berhasil disimpan'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menyimpan surat: ' . $conn->error];
+            }
+        }
+        break;
+
+    case 'delete_surat':
+        if ($input && !empty($input['id'])) {
+            $suratId = $conn->real_escape_string($input['id']);
+            $conn->query("DELETE FROM `surat` WHERE `surat_id`='$suratId'");
+            $response = ['success' => true, 'message' => 'Arsip surat berhasil dihapus'];
+        }
         break;
 
     case 'update_user_pin':
@@ -238,11 +368,48 @@ switch ($action) {
             $response = ['success' => false, 'message' => 'Data User ID atau Sandi/PIN baru tidak valid.'];
             break;
         }
-        $q = "UPDATE `users` SET `pin`='$newPin' WHERE `user_id`='$userId'";
+        $q = "UPDATE `users` SET `pin`='$newPin', `pending_pin`=NULL WHERE `user_id`='$userId'";
         if ($conn->query($q)) {
             $response = ['success' => true, 'message' => 'Sandi/PIN akun pengguna berhasil diperbarui oleh Super Admin.'];
         } else {
             $response = ['success' => false, 'message' => 'Gagal memperbarui sandi: ' . $conn->error];
+        }
+        break;
+
+    case 'request_password_change':
+        @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `pending_pin` VARCHAR(50) DEFAULT NULL");
+        $userId = $conn->real_escape_string($input['user_id'] ?? '');
+        $newPin = $conn->real_escape_string(trim($input['new_pin'] ?? ''));
+        if (!$userId || !$newPin) {
+            $response = ['success' => false, 'message' => 'User ID dan password baru wajib diisi.'];
+            break;
+        }
+        $q = "UPDATE `users` SET `pending_pin`='$newPin' WHERE `user_id`='$userId' AND `role`!='Super Admin'";
+        if ($conn->query($q)) {
+            $response = ['success' => true, 'message' => 'Permohonan ubah password berhasil dikirim dan menunggu persetujuan Super Admin.'];
+        } else {
+            $response = ['success' => false, 'message' => 'Gagal mengajukan permohonan ubah password: ' . $conn->error];
+        }
+        break;
+
+    case 'handle_password_request':
+        @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `pending_pin` VARCHAR(50) DEFAULT NULL");
+        $userId = $conn->real_escape_string($input['user_id'] ?? '');
+        $decision = $input['decision'] ?? 'approve'; // approve | reject
+        $callerRole = $input['caller_role'] ?? '';
+        if ($callerRole !== 'Super Admin') {
+            $response = ['success' => false, 'message' => 'Hanya Super Admin yang dapat menyetujui permohonan ubah password.'];
+            break;
+        }
+        if ($decision === 'approve') {
+            $q = "UPDATE `users` SET `pin`=`pending_pin`, `pending_pin`=NULL WHERE `user_id`='$userId' AND `pending_pin` IS NOT NULL AND `pending_pin`!=''";
+        } else {
+            $q = "UPDATE `users` SET `pending_pin`=NULL WHERE `user_id`='$userId'";
+        }
+        if ($conn->query($q)) {
+            $response = ['success' => true, 'message' => $decision === 'approve' ? 'Permohonan ubah password disetujui.' : 'Permohonan ubah password ditolak.'];
+        } else {
+            $response = ['success' => false, 'message' => 'Gagal memproses permohonan: ' . $conn->error];
         }
         break;
 
@@ -331,18 +498,27 @@ switch ($action) {
         break;
 
     case 'get_keuangan':
-        $res = $conn->query("SELECT * FROM `keuangan` ORDER BY `tanggal` ASC, `id` ASC");
+        $res = $conn->query("SELECT * FROM `keuangan` ORDER BY `tanggal` DESC, `id` DESC");
         $data = [];
         if ($res) {
             while ($row = $res->fetch_assoc()) {
-                $data[] = $row;
+                $data[] = [
+                    'id' => $row['trx_id'] ?: ('TRX-' . $row['id']),
+                    'trx_id' => $row['trx_id'],
+                    'tanggal' => $row['tanggal'],
+                    'jenis' => $row['jenis'],
+                    'kategori' => $row['kategori'] ?? 'Kas Ranting',
+                    'jumlah' => intval($row['jumlah']),
+                    'keterangan' => $row['keterangan'] ?? '',
+                    'pj' => $row['pj'] ?? ''
+                ];
             }
         }
         $response = ['success' => true, 'data' => $data];
         break;
 
     case 'save_keuangan':
-        $trxId = $conn->real_escape_string($input['trx_id'] ?? ('TRX-' . time()));
+        $trxId = $conn->real_escape_string($input['id'] ?? $input['trx_id'] ?? ('TRX-' . time()));
         $tanggal = $conn->real_escape_string($input['tanggal'] ?? date('Y-m-d'));
         $jenis = ($input['jenis'] ?? '') === 'pengeluaran' ? 'pengeluaran' : 'pemasukan';
         $kategori = $conn->real_escape_string($input['kategori'] ?? 'Kas Ranting');
@@ -350,17 +526,24 @@ switch ($action) {
         $keterangan = $conn->real_escape_string($input['keterangan'] ?? '');
         $pj = $conn->real_escape_string($input['pj'] ?? '');
 
-        if (!empty($input['id'])) {
-            $id = intval($input['id']);
-            $q = "UPDATE `keuangan` SET `tanggal`='$tanggal', `jenis`='$jenis', `kategori`='$kategori', `jumlah`=$jumlah, `keterangan`='$keterangan', `pj`='$pj' WHERE `id`=$id";
-        } else {
-            $q = "INSERT INTO `keuangan` (`trx_id`, `tanggal`, `jenis`, `kategori`, `jumlah`, `keterangan`, `pj`) VALUES ('$trxId', '$tanggal', '$jenis', '$kategori', $jumlah, '$keterangan', '$pj')";
-        }
+        $q = "INSERT INTO `keuangan` (`trx_id`, `tanggal`, `jenis`, `kategori`, `jumlah`, `keterangan`, `pj`)
+              VALUES ('$trxId', '$tanggal', '$jenis', '$kategori', $jumlah, '$keterangan', '$pj')
+              ON DUPLICATE KEY UPDATE
+              `tanggal`=VALUES(`tanggal`), `jenis`=VALUES(`jenis`), `kategori`=VALUES(`kategori`),
+              `jumlah`=VALUES(`jumlah`), `keterangan`=VALUES(`keterangan`), `pj`=VALUES(`pj`)";
 
         if ($conn->query($q)) {
             $response = ['success' => true, 'message' => 'Catatan transaksi keuangan berhasil disimpan'];
         } else {
             $response = ['success' => false, 'message' => 'Gagal menyimpan transaksi: ' . $conn->error];
+        }
+        break;
+
+    case 'delete_keuangan':
+        if ($input && !empty($input['id'])) {
+            $trxId = $conn->real_escape_string($input['id']);
+            $conn->query("DELETE FROM `keuangan` WHERE `trx_id`='$trxId'");
+            $response = ['success' => true, 'message' => 'Catatan transaksi keuangan berhasil dihapus'];
         }
         break;
 
