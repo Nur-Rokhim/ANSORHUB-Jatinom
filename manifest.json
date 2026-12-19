@@ -1,0 +1,24 @@
+{
+  "name": "SAHABAT Jatinom - GP Ansor, Banser & MDS RA",
+  "short_name": "SAHABAT Jatinom",
+  "description": "Sistem Administrasi Digital Pimpinan Ranting GP Ansor, Satkorkel BANSER, dan MDS Rijalul Ansor Desa Jatinom.",
+  "start_url": "./index.php",
+  "display": "standalone",
+  "background_color": "#022c22",
+  "theme_color": "#006837",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "img/logo-sahabat.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "img/logo-sahabat.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

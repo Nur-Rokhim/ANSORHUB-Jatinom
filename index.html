@@ -6,6 +6,14 @@
   <title>SAHABAT Jatinom - Sistem Administrasi GP Ansor Ranting Jatinom</title>
   <link rel="icon" type="image/png" href="img/logo-sahabat.png">
   <link rel="apple-touch-icon" href="img/logo-sahabat.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#006837">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <!-- Chart.js & QRCode.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1097,6 +1105,33 @@
             <p class="text-[11px] text-sky-700 mt-2 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-rss"></i> Publikasi Ranting
             </p>
+          </div>
+        </div>
+
+        <!-- Grafik Interaktif Dashboard -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-chart-column text-ansor"></i> Arus Kas &amp; Aktivitas Bulanan
+              </h3>
+              <span class="text-[10px] font-semibold text-slate-400">6 Bulan Terakhir</span>
+            </div>
+            <div class="h-56 relative">
+              <canvas id="chart-dash-kas"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-chart-pie text-emerald-600"></i> Komposisi Kader
+              </h3>
+              <span class="text-[10px] font-semibold text-slate-400">Per Banom</span>
+            </div>
+            <div class="h-56 relative flex items-center justify-center">
+              <canvas id="chart-dash-kader"></canvas>
+            </div>
           </div>
         </div>
 
@@ -2238,6 +2273,23 @@
               <textarea id="transaksi-keterangan" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-ansor focus:bg-white" placeholder="Rincian peruntukan kas atau sumber pemasukan..." required></textarea>
             </div>
 
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">
+                  <i class="fa-solid fa-receipt text-ansor mr-1"></i> Upload Bukti Nota / Struk (Opsional):
+                </label>
+                <input type="file" id="transaksi-bukti-nota" accept="image/*" class="w-full text-[11px] text-slate-500 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-ansor file:font-bold hover:file:bg-emerald-100 cursor-pointer">
+                <input type="hidden" id="transaksi-bukti-nota-data" value="">
+              </div>
+              <div id="transaksi-nota-preview-box" class="hidden flex items-center gap-3 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                <img id="transaksi-nota-preview-img" src="" alt="Preview Nota" class="w-14 h-14 object-cover rounded-lg border border-slate-300">
+                <div class="flex-1 min-w-0">
+                  <p class="text-[11px] font-bold text-slate-700">Foto Nota Terlampir</p>
+                  <button type="button" id="btn-hapus-preview-nota" class="text-[10px] text-red-600 font-bold hover:underline mt-0.5">Hapus Lampiran</button>
+                </div>
+              </div>
+            </div>
+
             <div class="flex items-center justify-between pt-2 border-t border-slate-100">
               <span id="transaksi-role-warning" class="text-[11px] text-amber-700 font-semibold hidden">
                 <i class="fa-solid fa-triangle-exclamation mr-1"></i>Hanya Bendahara dan Super Admin yang berhak menyimpan data kas.
@@ -3288,6 +3340,15 @@
             </div>
             <h4 id="print-ttd-mengetahui-nama" class="font-bold text-slate-900 tracking-wide">KETUA GP ANSOR</h4>
           </div>
+
+          <!-- QR Code Verifikasi Keaslian E-Surat -->
+          <div id="print-qr-verify-box" class="mt-3 pt-2 border-t border-slate-200/80 flex items-center justify-between gap-3 text-[9px] text-slate-500">
+            <div class="leading-tight">
+              <div class="font-bold text-slate-700"><i class="fa-solid fa-shield-check text-ansor mr-1"></i> Dokumen Resmi Terverifikasi Digital — SAHABAT Jatinom</div>
+              <div>Pindai QR Code di samping untuk memverifikasi keaslian nomor surat pada portal resmi PR GP Ansor Desa Jatinom.</div>
+            </div>
+            <div id="print-qr-verify-code" class="w-14 h-14 bg-white p-0.5 border border-slate-200 rounded shrink-0 flex items-center justify-center"></div>
+          </div>
         </div>
 
         <!-- HALAMAN 2: LAMPIRAN DAFTAR HADIR (KHUSUS E-SURAT MDS RA) -->
@@ -3574,6 +3635,117 @@
           <span>Simpan Password Baru &amp; Masuk Dashboard</span>
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: KTA DIGITAL + QR CODE ==================== -->
+  <div id="modal-kta-digital" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[90] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-emerald-200 my-auto">
+      <div class="bg-emerald-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-id-card text-gold"></i>
+          <span>Kartu Tanda Anggota (KTA) Digital</span>
+        </h3>
+        <button id="btn-close-kta" class="text-emerald-200 hover:text-white"><i class="fa-solid fa-xmark text-base"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div id="kta-card-preview" class="rounded-2xl overflow-hidden shadow-lg border-2 border-gold/60 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white p-5 relative">
+          <div class="flex items-center justify-between border-b border-white/15 pb-3 mb-3">
+            <div class="flex items-center gap-2.5">
+              <img src="img/logo-sahabat.png" alt="Logo" class="w-9 h-9 object-contain bg-white/10 rounded-lg p-1">
+              <div class="leading-tight">
+                <div class="text-[10px] font-black tracking-wider text-gold uppercase">Kartu Tanda Anggota</div>
+                <div class="text-xs font-extrabold">PR GP ANSOR DESA JATINOM</div>
+                <div class="text-[9px] text-emerald-200">Kec. Kanigoro, Kab. Blitar &bull; XII-11-07-02</div>
+              </div>
+            </div>
+            <span id="kta-banom-badge" class="px-2 py-0.5 rounded-full text-[9px] font-black bg-gold text-slate-900 uppercase">GP Ansor</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="space-y-1 text-xs flex-1 min-w-0">
+              <div class="text-[10px] text-emerald-300 uppercase font-semibold">Nama Lengkap</div>
+              <div id="kta-nama" class="text-sm font-black tracking-wide truncate">-</div>
+              <div class="text-[10px] text-emerald-300 uppercase font-semibold pt-1">NIA / ID Kader</div>
+              <div id="kta-nia" class="font-mono text-xs font-bold text-gold">-</div>
+              <div class="text-[10px] text-emerald-200 pt-1 truncate" id="kta-jabatan">-</div>
+              <div class="text-[10px] text-emerald-100/90 truncate" id="kta-kaderisasi">-</div>
+            </div>
+            <div id="kta-qr-code" class="w-20 h-20 bg-white p-1.5 rounded-xl shrink-0 flex items-center justify-center shadow"></div>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" id="btn-cetak-kta" class="px-4 py-2 bg-ansor hover:bg-ansor-dark text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-print text-gold"></i>
+            <span>Cetak / Simpan PDF</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ABSENSI DIGITAL AGENDA ==================== -->
+  <div id="modal-absensi-agenda" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[90] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 my-auto">
+      <div class="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-sm flex items-center gap-2">
+            <i class="fa-solid fa-qrcode text-gold"></i>
+            <span>Absensi Digital &amp; Presensi Kehadiran</span>
+          </h3>
+          <p id="absensi-agenda-subtitle" class="text-[11px] text-emerald-200 mt-0.5">-</p>
+        </div>
+        <button id="btn-close-absensi" class="text-emerald-200 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
+          <div class="flex flex-col items-center">
+            <div id="absensi-agenda-qr" class="w-28 h-28 bg-white p-1.5 rounded-xl border border-slate-300 flex items-center justify-center shadow-xs"></div>
+            <span class="text-[10px] text-slate-500 mt-1.5 font-semibold">QR Kegiatan</span>
+          </div>
+          <div class="md:col-span-2 space-y-2">
+            <label class="block font-bold text-slate-700">Check-In Cepat Kader / Pengurus (Nama atau NIA):</label>
+            <div class="flex gap-2">
+              <select id="absensi-select-kader" class="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold">
+                <option value="">-- Pilih Kader untuk Dicatat Hadir --</option>
+              </select>
+              <button type="button" id="btn-checkin-kader" class="px-4 py-2 bg-ansor hover:bg-ansor-dark text-white rounded-xl font-bold shrink-0">
+                <i class="fa-solid fa-check mr-1"></i> Hadir
+              </button>
+            </div>
+            <p class="text-[10.5px] text-slate-500">Daftar kehadiran otomatis tersimpan ke database dan direkap pada Laporan Pertanggung Jawaban (LPJ).</p>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="font-bold text-slate-800">Daftar Hadir Tercatat (<span id="absensi-total-hadir">0</span>)</h4>
+          </div>
+          <div id="absensi-list-container" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PREVIEW FOTO NOTA KEUANGAN ==================== -->
+  <div id="modal-preview-nota" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <span class="text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-receipt text-gold"></i> Bukti Nota / Struk Transaksi</span>
+        <button id="btn-close-preview-nota" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 bg-slate-100 flex items-center justify-center">
+        <img id="img-preview-nota-full" src="" alt="Bukti Nota" class="max-h-[70vh] rounded-xl object-contain shadow">
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: VERIFIKASI KEASLIAN E-SURAT ==================== -->
+  <div id="modal-verify-surat" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[105] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-emerald-500">
+      <div class="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-shield-check text-gold"></i> Verifikasi Keaslian E-Surat</h3>
+        <button id="btn-close-verify-surat" class="text-emerald-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="verify-surat-body" class="p-6 text-xs space-y-3"></div>
     </div>
   </div>
 

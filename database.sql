@@ -117,5 +117,17 @@ CREATE TABLE IF NOT EXISTS `keuangan` (
   `jumlah` BIGINT NOT NULL,
   `keterangan` TEXT DEFAULT NULL,
   `pj` VARCHAR(100) DEFAULT NULL,
+  `bukti_nota` LONGTEXT DEFAULT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 8. Tabel Absensi Digital Kegiatan & Rutinan
+CREATE TABLE IF NOT EXISTS `absensi` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `agenda_id` VARCHAR(50) NOT NULL,
+  `kader_id` VARCHAR(50) NOT NULL,
+  `nama` VARCHAR(100) NOT NULL,
+  `jabatan` VARCHAR(100) DEFAULT 'Anggota',
+  `waktu_hadir` DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_agenda_kader` (`agenda_id`, `kader_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

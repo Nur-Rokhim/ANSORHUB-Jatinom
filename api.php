@@ -525,6 +525,7 @@ switch ($action) {
         break;
 
     case 'get_keuangan':
+        @$conn->query("ALTER TABLE `keuangan` ADD COLUMN IF NOT EXISTS `bukti_nota` LONGTEXT DEFAULT NULL");
         $res = $conn->query("SELECT * FROM `keuangan` ORDER BY `tanggal` DESC, `id` DESC");
         $data = [];
         if ($res) {
@@ -537,7 +538,8 @@ switch ($action) {
                     'kategori' => $row['kategori'] ?? 'Kas Ranting',
                     'jumlah' => intval($row['jumlah']),
                     'keterangan' => $row['keterangan'] ?? '',
-                    'pj' => $row['pj'] ?? ''
+                    'pj' => $row['pj'] ?? '',
+                    'buktiNota' => $row['bukti_nota'] ?? ''
                 ];
             }
         }
@@ -545,6 +547,7 @@ switch ($action) {
         break;
 
     case 'save_keuangan':
+        @$conn->query("ALTER TABLE `keuangan` ADD COLUMN IF NOT EXISTS `bukti_nota` LONGTEXT DEFAULT NULL");
         $trxId = $conn->real_escape_string($input['id'] ?? $input['trx_id'] ?? ('TRX-' . time()));
         $tanggal = $conn->real_escape_string($input['tanggal'] ?? date('Y-m-d'));
         $jenis = ($input['jenis'] ?? '') === 'pengeluaran' ? 'pengeluaran' : 'pemasukan';
@@ -552,12 +555,13 @@ switch ($action) {
         $jumlah = floatval($input['jumlah'] ?? 0);
         $keterangan = $conn->real_escape_string($input['keterangan'] ?? '');
         $pj = $conn->real_escape_string($input['pj'] ?? '');
+        $buktiNota = $conn->real_escape_string($input['buktiNota'] ?? $input['bukti_nota'] ?? '');
 
-        $q = "INSERT INTO `keuangan` (`trx_id`, `tanggal`, `jenis`, `kategori`, `jumlah`, `keterangan`, `pj`)
-              VALUES ('$trxId', '$tanggal', '$jenis', '$kategori', $jumlah, '$keterangan', '$pj')
+        $q = "INSERT INTO `keuangan` (`trx_id`, `tanggal`, `jenis`, `kategori`, `jumlah`, `keterangan`, `pj`, `bukti_nota`)
+              VALUES ('$trxId', '$tanggal', '$jenis', '$kategori', $jumlah, '$keterangan', '$pj', '$buktiNota')
               ON DUPLICATE KEY UPDATE
               `tanggal`=VALUES(`tanggal`), `jenis`=VALUES(`jenis`), `kategori`=VALUES(`kategori`),
-              `jumlah`=VALUES(`jumlah`), `keterangan`=VALUES(`keterangan`), `pj`=VALUES(`pj`)";
+              `jumlah`=VALUES(`jumlah`), `keterangan`=VALUES(`keterangan`), `pj`=VALUES(`pj`), `bukti_nota`=VALUES(`bukti_nota`)";
 
         if ($conn->query($q)) {
             $response = ['success' => true, 'message' => 'Catatan transaksi keuangan berhasil disimpan'];
@@ -571,6 +575,82 @@ switch ($action) {
             $trxId = $conn->real_escape_string($input['id']);
             $conn->query("DELETE FROM `keuangan` WHERE `trx_id`='$trxId'");
             $response = ['success' => true, 'message' => 'Catatan transaksi keuangan berhasil dihapus'];
+        }
+        break;
+
+    case 'get_absensi':
+        $conn->query("CREATE TABLE IF NOT EXISTS `absensi` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `agenda_id` VARCHAR(50) NOT NULL,
+            `kader_id` VARCHAR(50) NOT NULL,
+            `nama` VARCHAR(100) NOT NULL,
+            `jabatan` VARCHAR(100) DEFAULT 'Anggota',
+            `waktu_hadir` DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY `uniq_agenda_kader` (`agenda_id`, `kader_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $agendaId = isset($_GET['agenda_id']) ? $conn->real_escape_string($_GET['agenda_id']) : '';
+        $where = $agendaId ? "WHERE `agenda_id`='$agendaId'" : "";
+        $res = $conn->query("SELECT * FROM `absensi` $where ORDER BY `waktu_hadir` DESC");
+        $data = [];
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                $data[] = [
+                    'id' => $row['agenda_id'] . '_' . $row['kader_id'],
+                    'agendaId' => $row['agenda_id'],
+                    'kaderId' => $row['kader_id'],
+                    'nama' => $row['nama'],
+                    'jabatan' => $row['jabatan'] ?? 'Anggota',
+                    'waktuHadir' => $row['waktu_hadir']
+                ];
+            }
+        }
+        $response = ['success' => true, 'data' => $data];
+        break;
+
+    case 'save_absensi':
+        $conn->query("CREATE TABLE IF NOT EXISTS `absensi` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `agenda_id` VARCHAR(50) NOT NULL,
+            `kader_id` VARCHAR(50) NOT NULL,
+            `nama` VARCHAR(100) NOT NULL,
+            `jabatan` VARCHAR(100) DEFAULT 'Anggota',
+            `waktu_hadir` DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY `uniq_agenda_kader` (`agenda_id`, `kader_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $agendaId = $conn->real_escape_string($input['agendaId'] ?? $input['agenda_id'] ?? '');
+        $kaderId = $conn->real_escape_string($input['kaderId'] ?? $input['kader_id'] ?? '');
+        $nama = $conn->real_escape_string(trim($input['nama'] ?? ''));
+        $jabatan = $conn->real_escape_string(trim($input['jabatan'] ?? 'Anggota'));
+        if ($agendaId && $kaderId && $nama) {
+            $q = "INSERT INTO `absensi` (`agenda_id`, `kader_id`, `nama`, `jabatan`)
+                  VALUES ('$agendaId', '$kaderId', '$nama', '$jabatan')
+                  ON DUPLICATE KEY UPDATE `nama`=VALUES(`nama`), `jabatan`=VALUES(`jabatan`)";
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Kehadiran berhasil dicatat'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal mencatat absensi: ' . $conn->error];
+            }
+        }
+        break;
+
+    case 'delete_absensi':
+        $agendaId = $conn->real_escape_string($input['agendaId'] ?? $input['agenda_id'] ?? '');
+        $kaderId = $conn->real_escape_string($input['kaderId'] ?? $input['kader_id'] ?? '');
+        if ($agendaId && $kaderId) {
+            $conn->query("DELETE FROM `absensi` WHERE `agenda_id`='$agendaId' AND `kader_id`='$kaderId'");
+            $response = ['success' => true, 'message' => 'Absensi dihapus'];
+        }
+        break;
+
+    case 'verify_surat':
+        $nomor = $conn->real_escape_string($_GET['nomor'] ?? '');
+        $res = $nomor ? $conn->query("SELECT `surat_id`, `nomor_surat`, `jenis`, `tgl_surat`, `tujuan`, `perihal`, `tipe` FROM `surat` WHERE `nomor_surat`='$nomor' LIMIT 1") : false;
+        if ($res && $res->num_rows > 0) {
+            $response = ['success' => true, 'verified' => true, 'data' => $res->fetch_assoc()];
+        } else {
+            $response = ['success' => true, 'verified' => false, 'message' => 'Nomor surat belum tercatat di arsip database atau dibuat secara offline.'];
         }
         break;
 

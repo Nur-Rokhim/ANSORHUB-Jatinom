@@ -1042,6 +1042,86 @@ document.addEventListener("DOMContentLoaded", () => {
         `).join("");
       }
     }
+
+    renderDashboardCharts();
+  }
+
+  let dashChartKas = null;
+  let dashChartKader = null;
+
+  function renderDashboardCharts() {
+    if (typeof Chart === "undefined") return;
+
+    // 1. Chart Arus Kas 6 Bulan Terakhir
+    const ctxKas = document.getElementById("chart-dash-kas");
+    if (ctxKas) {
+      const months = [];
+      const labels = [];
+      const now = new Date();
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        months.push(ym);
+        labels.push(d.toLocaleDateString("id-ID", { month: "short", year: "2-digit" }));
+      }
+
+      const kas = state.keuanganList || [];
+      const masukData = months.map((ym) =>
+        kas.filter((t) => t.jenis === "pemasukan" && (t.tanggal || "").startsWith(ym))
+          .reduce((acc, t) => acc + (parseInt(t.jumlah) || 0), 0)
+      );
+      const keluarData = months.map((ym) =>
+        kas.filter((t) => t.jenis === "pengeluaran" && (t.tanggal || "").startsWith(ym))
+          .reduce((acc, t) => acc + (parseInt(t.jumlah) || 0), 0)
+      );
+
+      if (dashChartKas) dashChartKas.destroy();
+      dashChartKas = new Chart(ctxKas, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Pemasukan", data: masukData, backgroundColor: "#059669", borderRadius: 6 },
+            { label: "Pengeluaran", data: keluarData, backgroundColor: "#e11d48", borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true, ticks: { font: { size: 10 } } }, x: { ticks: { font: { size: 10 } } } }
+        }
+      });
+    }
+
+    // 2. Chart Komposisi Kader Per Banom
+    const ctxKader = document.getElementById("chart-dash-kader");
+    if (ctxKader) {
+      const kList = state.kaderList || [];
+      const cAnsor = kList.filter((k) => Array.isArray(k.lembaga) ? k.lembaga.includes("Ansor") : String(k.lembaga || "").includes("Ansor")).length;
+      const cBanser = kList.filter((k) => Array.isArray(k.lembaga) ? k.lembaga.includes("Banser") : String(k.lembaga || "").includes("Banser")).length;
+      const cMds = kList.filter((k) => Array.isArray(k.lembaga) ? k.lembaga.includes("Rijalul Ansor") : String(k.lembaga || "").includes("Rijalul Ansor")).length;
+
+      if (dashChartKader) dashChartKader.destroy();
+      dashChartKader = new Chart(ctxKader, {
+        type: "doughnut",
+        data: {
+          labels: ["GP Ansor", "BANSER", "MDS Rijalul Ansor"],
+          datasets: [{
+            data: [cAnsor || 0, cBanser || 0, cMds || 0],
+            backgroundColor: ["#006837", "#c02626", "#1d4ed8"],
+            borderWidth: 2,
+            borderColor: "#ffffff"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "62%",
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } }
+        }
+      });
+    }
   }
 
   // --- TAB 1: WARTA ANSOR (CRUD: DAPAT DITAMBAH & DI-UPDATE SETIAP SAAT) ---
@@ -2541,9 +2621,15 @@ document.addEventListener("DOMContentLoaded", () => {
           tbodyDH.innerHTML = rowsHtml;
         }
       }
-    } else {
-      if (elMengetahui) elMengetahui.classList.add("hidden");
-      if (elPage2DH) elPage2DH.classList.add("hidden");
+    if (elMengetahui && !isMds) elMengetahui.classList.add("hidden");
+    if (elPage2DH && !isMds) elPage2DH.classList.add("hidden");
+
+    // Render QR Code Verifikasi Keaslian Surat
+    const qrBox = document.getElementById("print-qr-verify-code");
+    if (qrBox && typeof QRCode !== "undefined") {
+      qrBox.innerHTML = "";
+      const verifyUrl = `${window.location.origin}${window.location.pathname}?verify_surat=${encodeURIComponent(nomor)}`;
+      new QRCode(qrBox, { text: verifyUrl, width: 50, height: 50, correctLevel: QRCode.CorrectLevel.M });
     }
 
     modalPreview?.classList.remove("hidden");
@@ -3000,18 +3086,60 @@ document.addEventListener("DOMContentLoaded", () => {
           </a>
         </td>
         <td class="py-2.5 px-3 text-center">
-          <div class="flex items-center justify-center gap-1.5 ${state.currentUser && state.currentUser.role === 'Anggota' ? 'hidden' : ''}">
-            <button data-id="${k.id}" class="btn-edit-kader px-2 py-1 bg-amber-100 text-amber-700 rounded hover:bg-amber-200 text-[11px] font-semibold" title="Edit Data"><i class="fa-solid fa-pen"></i></button>
-            <button data-id="${k.id}" class="btn-hapus-kader px-2 py-1 bg-red-100 text-red-600 rounded hover:bg-red-200 text-[11px] font-semibold" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+          <div class="flex items-center justify-center gap-1.5">
+            <button data-id="${k.id}" class="btn-kta-kader px-2 py-1 bg-emerald-100 text-emerald-800 rounded hover:bg-emerald-200 text-[11px] font-semibold" title="Lihat KTA Digital + QR"><i class="fa-solid fa-id-card"></i></button>
+            <div class="flex items-center gap-1.5 ${state.currentUser && state.currentUser.role === 'Anggota' ? 'hidden' : ''}">
+              <button data-id="${k.id}" class="btn-edit-kader px-2 py-1 bg-amber-100 text-amber-700 rounded hover:bg-amber-200 text-[11px] font-semibold" title="Edit Data"><i class="fa-solid fa-pen"></i></button>
+              <button data-id="${k.id}" class="btn-hapus-kader px-2 py-1 bg-red-100 text-red-600 rounded hover:bg-red-200 text-[11px] font-semibold" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
           </div>
-          ${state.currentUser && state.currentUser.role === 'Anggota' ? '<span class="text-[10px] text-slate-400 font-medium">Terdaftar</span>' : ''}
         </td>
       `;
       tbody.appendChild(tr);
     });
 
+    document.querySelectorAll(".btn-kta-kader").forEach((b) => {
+      b.addEventListener("click", () => openKtaDigitalModal(b.getAttribute("data-id")));
+    });
+
     document.querySelectorAll(".btn-edit-kader").forEach((b) => {
       b.addEventListener("click", () => editKader(b.getAttribute("data-id")));
+    });
+
+    function openKtaDigitalModal(id) {
+      const k = state.kaderList.find((x) => x.id === id);
+      if (!k) return;
+      const modalKta = document.getElementById("modal-kta-digital");
+      if (!modalKta) return;
+
+      const lembagaList = Array.isArray(k.lembaga) ? k.lembaga : String(k.lembaga || "Ansor").split(",").map(s => s.trim());
+      const primaryBanom = lembagaList.includes("Banser") ? "BANSER" : lembagaList.includes("Rijalul Ansor") ? "MDS Rijalul Ansor" : "GP Ansor";
+
+      document.getElementById("kta-nama").textContent = k.nama || "-";
+      document.getElementById("kta-nia").textContent = k.nia ? `NIA: ${k.nia}` : `ID: ${k.id}`;
+      document.getElementById("kta-jabatan").textContent = `${k.jabatan || "Anggota"} • ${k.alamat || "Desa Jatinom"}`;
+      document.getElementById("kta-kaderisasi").textContent = `Kaderisasi: ${k.kaderisasi || "Belum Kaderisasi"}${k.kaderisasiKhusus && k.kaderisasiKhusus !== "Belum Ada" ? " (" + k.kaderisasiKhusus + ")" : ""}`;
+      document.getElementById("kta-banom-badge").textContent = primaryBanom;
+
+      const qrContainer = document.getElementById("kta-qr-code");
+      if (qrContainer && typeof QRCode !== "undefined") {
+        qrContainer.innerHTML = "";
+        const payload = `SAHABAT-JATINOM|${k.id}|${k.nia || "-"}|${k.nama}`;
+        new QRCode(qrContainer, { text: payload, width: 68, height: 68, correctLevel: QRCode.CorrectLevel.M });
+      }
+      modalKta.classList.remove("hidden");
+    }
+
+    document.getElementById("btn-close-kta")?.addEventListener("click", () => {
+      document.getElementById("modal-kta-digital")?.classList.add("hidden");
+    });
+    document.getElementById("btn-cetak-kta")?.addEventListener("click", () => {
+      const cardEl = document.getElementById("kta-card-preview");
+      if (!cardEl) return;
+      const win = window.open("", "_blank", "width=500,height=400");
+      if (!win) return;
+      win.document.write(`<html><head><title>KTA Digital - SAHABAT Jatinom</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="p-6 flex justify-center bg-slate-100">${cardEl.outerHTML}<script>setTimeout(() => window.print(), 500);<\/script></body></html>`);
+      win.document.close();
     });
 
     document.querySelectorAll(".btn-hapus-kader").forEach((b) => {
@@ -3296,6 +3424,130 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("search-agenda")?.addEventListener("input", renderAgendaCards);
   document.getElementById("filter-kategori-agenda")?.addEventListener("change", renderAgendaCards);
 
+  // --- ABSENSI DIGITAL AGENDA ---
+  let activeAbsensiAgendaId = null;
+  function getLocalAbsensi() {
+    try { return JSON.parse(localStorage.getItem("sahabat_absensi") || "[]"); } catch (e) { return []; }
+  }
+  function saveLocalAbsensi(list) {
+    localStorage.setItem("sahabat_absensi", JSON.stringify(list));
+  }
+
+  async function openAbsensiModal(agendaId) {
+    const a = state.agendaList.find((x) => x.id === agendaId);
+    if (!a) return;
+    activeAbsensiAgendaId = agendaId;
+    const modal = document.getElementById("modal-absensi-agenda");
+    if (!modal) return;
+
+    document.getElementById("absensi-agenda-subtitle").textContent = `${a.judul} • ${a.tanggal} (${a.tempat})`;
+
+    // QR Code kegiatan
+    const qrEl = document.getElementById("absensi-agenda-qr");
+    if (qrEl && typeof QRCode !== "undefined") {
+      qrEl.innerHTML = "";
+      const absenUrl = `${window.location.origin}${window.location.pathname}?absen_agenda=${encodeURIComponent(agendaId)}`;
+      new QRCode(qrEl, { text: absenUrl, width: 96, height: 96, correctLevel: QRCode.CorrectLevel.M });
+    }
+
+    // Populate dropdown kader
+    const sel = document.getElementById("absensi-select-kader");
+    if (sel) {
+      sel.innerHTML = `<option value="">-- Pilih Kader / Pengurus Hadir --</option>`;
+      (state.kaderList || []).forEach((k) => {
+        const opt = document.createElement("option");
+        opt.value = k.id;
+        opt.textContent = `${k.nama}${k.nia ? " (" + k.nia + ")" : ""} — ${k.jabatan || "Anggota"}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    // Sync from API if available
+    try {
+      const resp = await fetch(`api.php?action=get_absensi&agenda_id=${encodeURIComponent(agendaId)}`);
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json && json.success && Array.isArray(json.data)) {
+          const all = getLocalAbsensi().filter((x) => x.agendaId !== agendaId);
+          saveLocalAbsensi([...json.data, ...all]);
+        }
+      }
+    } catch (e) {}
+
+    renderAbsensiList();
+    modal.classList.remove("hidden");
+  }
+
+  function renderAbsensiList() {
+    const container = document.getElementById("absensi-list-container");
+    const countEl = document.getElementById("absensi-total-hadir");
+    if (!container || !activeAbsensiAgendaId) return;
+
+    const list = getLocalAbsensi().filter((x) => x.agendaId === activeAbsensiAgendaId);
+    if (countEl) countEl.textContent = list.length;
+
+    if (list.length === 0) {
+      container.innerHTML = `<p class="text-slate-400 italic text-center py-4">Belum ada kader yang tercatat hadir pada kegiatan ini.</p>`;
+      return;
+    }
+
+    container.innerHTML = list.map((item, idx) => `
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-emerald-100 text-ansor font-bold flex items-center justify-center text-[10px]">${idx + 1}</span>
+          <div>
+            <div class="font-bold text-slate-800">${item.nama}</div>
+            <div class="text-[10px] text-slate-500">${item.jabatan || "Anggota"} &bull; ${item.waktuHadir || "Hadir"}</div>
+          </div>
+        </div>
+        <button data-kid="${item.kaderId}" class="btn-hapus-absensi text-red-500 hover:text-red-700 px-2 py-1 text-xs" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+      </div>
+    `).join("");
+
+    container.querySelectorAll(".btn-hapus-absensi").forEach((b) => {
+      b.addEventListener("click", () => {
+        const kid = b.getAttribute("data-kid");
+        const updated = getLocalAbsensi().filter((x) => !(x.agendaId === activeAbsensiAgendaId && x.kaderId === kid));
+        saveLocalAbsensi(updated);
+        postApi("delete_absensi", { agendaId: activeAbsensiAgendaId, kaderId: kid });
+        renderAbsensiList();
+      });
+    });
+  }
+
+  document.getElementById("btn-close-absensi")?.addEventListener("click", () => {
+    document.getElementById("modal-absensi-agenda")?.classList.add("hidden");
+  });
+
+  document.getElementById("btn-checkin-kader")?.addEventListener("click", () => {
+    if (!activeAbsensiAgendaId) return;
+    const sel = document.getElementById("absensi-select-kader");
+    const kid = sel?.value;
+    if (!kid) { alert("Silakan pilih nama kader terlebih dahulu!"); return; }
+    const k = (state.kaderList || []).find((x) => x.id === kid);
+    if (!k) return;
+
+    const all = getLocalAbsensi();
+    if (all.some((x) => x.agendaId === activeAbsensiAgendaId && x.kaderId === kid)) {
+      alert(`${k.nama} sudah tercatat hadir.`);
+      return;
+    }
+
+    const entry = {
+      id: `${activeAbsensiAgendaId}_${kid}`,
+      agendaId: activeAbsensiAgendaId,
+      kaderId: kid,
+      nama: k.nama,
+      jabatan: k.jabatan || "Anggota",
+      waktuHadir: new Date().toLocaleString("id-ID")
+    };
+    all.unshift(entry);
+    saveLocalAbsensi(all);
+    postApi("save_absensi", entry);
+    if (sel) sel.value = "";
+    renderAbsensiList();
+  });
+
   function renderAgendaCards() {
     const container = document.getElementById("container-agenda-grid") || document.getElementById("container-agenda-cards");
     if (!container) return;
@@ -3364,11 +3616,21 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>` : ""}
         </div>
 
-        <div class="pt-4 border-t border-slate-100 mt-4 flex items-center justify-between gap-2">
-          <button data-id="${a.id}" class="btn-share-wa px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
-            <i class="fa-brands fa-whatsapp text-emerald-600"></i>
-            <span>Share WA</span>
-          </button>
+        <div class="pt-4 border-t border-slate-100 mt-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button data-id="${a.id}" class="btn-share-wa px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Bagikan Info Agenda ke WA">
+              <i class="fa-brands fa-whatsapp text-emerald-600"></i>
+              <span>Share</span>
+            </button>
+            <button data-id="${a.id}" class="btn-reminder-agenda px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Kirim Pengingat H-1 ke WhatsApp">
+              <i class="fa-solid fa-bell text-amber-600"></i>
+              <span>H-1 WA</span>
+            </button>
+            <button data-id="${a.id}" class="btn-absensi-agenda px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Absensi Digital / Daftar Hadir QR">
+              <i class="fa-solid fa-qrcode text-blue-600"></i>
+              <span>Absensi</span>
+            </button>
+          </div>
 
           <div class="flex items-center gap-1 ${isPengurusHarian(state.currentUser) ? '' : 'hidden'}">
             <button data-id="${a.id}" class="btn-toggle-status-agenda px-2 py-1 text-xs font-semibold rounded ${a.status === "Selesai" ? "text-amber-700 hover:bg-amber-50" : "text-emerald-700 hover:bg-emerald-50"}" title="Ganti Status">
@@ -3416,6 +3678,29 @@ _Wassalamu'alaikum Wr. Wb._
       });
     });
 
+    document.querySelectorAll(".btn-reminder-agenda").forEach((b) => {
+      b.addEventListener("click", () => {
+        const id = b.getAttribute("data-id");
+        const a = state.agendaList.find((x) => x.id === id);
+        if (!a) return;
+        const msg =
+`🔔 *PENGINGAT H-1 KEGIATAN GP ANSOR JATINOM*\n` +
+`Assalamu'alaikum Wr. Wb.\n\n` +
+`Mengingatkan kembali kepada seluruh Sahabat Pengurus & Kader bahwa agenda berikut akan dilaksanakan:\n\n` +
+`📌 *${a.judul}*\n` +
+`📅 Tanggal: ${a.tanggal}\n` +
+`⏰ Pukul: ${a.waktu}\n` +
+`📍 Tempat: ${a.tempat}\n` +
+`${a.tuanRumah ? `🏠 Tuan Rumah: ${a.tuanRumah}\n` : ""}` +
+`\nMohon hadir tepat waktu. Jazakumullahu khairan.\n_Wallahul Muwaffiq ila Aqwamith Thorieq_`;
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, "_blank");
+      });
+    });
+
+    document.querySelectorAll(".btn-absensi-agenda").forEach((b) => {
+      b.addEventListener("click", () => openAbsensiModal(b.getAttribute("data-id")));
+    });
+
     document.querySelectorAll(".btn-toggle-status-agenda").forEach((b) => {
       b.addEventListener("click", () => {
         if (!isPengurusHarian(state.currentUser)) {
@@ -3451,6 +3736,130 @@ _Wassalamu'alaikum Wr. Wb._
   }
 
   document.getElementById("filter-kategori-agenda")?.addEventListener("change", renderAgendaCards);
+
+  // --- ABSENSI DIGITAL AGENDA ---
+  let activeAbsensiAgendaId = null;
+  function getLocalAbsensi() {
+    try { return JSON.parse(localStorage.getItem("sahabat_absensi") || "[]"); } catch (e) { return []; }
+  }
+  function saveLocalAbsensi(list) {
+    localStorage.setItem("sahabat_absensi", JSON.stringify(list));
+  }
+
+  async function openAbsensiModal(agendaId) {
+    const a = state.agendaList.find((x) => x.id === agendaId);
+    if (!a) return;
+    activeAbsensiAgendaId = agendaId;
+    const modal = document.getElementById("modal-absensi-agenda");
+    if (!modal) return;
+
+    document.getElementById("absensi-agenda-subtitle").textContent = `${a.judul} • ${a.tanggal} (${a.tempat})`;
+
+    // QR Code kegiatan
+    const qrEl = document.getElementById("absensi-agenda-qr");
+    if (qrEl && typeof QRCode !== "undefined") {
+      qrEl.innerHTML = "";
+      const absenUrl = `${window.location.origin}${window.location.pathname}?absen_agenda=${encodeURIComponent(agendaId)}`;
+      new QRCode(qrEl, { text: absenUrl, width: 96, height: 96, correctLevel: QRCode.CorrectLevel.M });
+    }
+
+    // Populate dropdown kader
+    const sel = document.getElementById("absensi-select-kader");
+    if (sel) {
+      sel.innerHTML = `<option value="">-- Pilih Kader / Pengurus Hadir --</option>`;
+      (state.kaderList || []).forEach((k) => {
+        const opt = document.createElement("option");
+        opt.value = k.id;
+        opt.textContent = `${k.nama}${k.nia ? " (" + k.nia + ")" : ""} — ${k.jabatan || "Anggota"}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    // Sync from API if available
+    try {
+      const resp = await fetch(`api.php?action=get_absensi&agenda_id=${encodeURIComponent(agendaId)}`);
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json && json.success && Array.isArray(json.data)) {
+          const all = getLocalAbsensi().filter((x) => x.agendaId !== agendaId);
+          saveLocalAbsensi([...json.data, ...all]);
+        }
+      }
+    } catch (e) {}
+
+    renderAbsensiList();
+    modal.classList.remove("hidden");
+  }
+
+  function renderAbsensiList() {
+    const container = document.getElementById("absensi-list-container");
+    const countEl = document.getElementById("absensi-total-hadir");
+    if (!container || !activeAbsensiAgendaId) return;
+
+    const list = getLocalAbsensi().filter((x) => x.agendaId === activeAbsensiAgendaId);
+    if (countEl) countEl.textContent = list.length;
+
+    if (list.length === 0) {
+      container.innerHTML = `<p class="text-slate-400 italic text-center py-4">Belum ada kader yang tercatat hadir pada kegiatan ini.</p>`;
+      return;
+    }
+
+    container.innerHTML = list.map((item, idx) => `
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-emerald-100 text-ansor font-bold flex items-center justify-center text-[10px]">${idx + 1}</span>
+          <div>
+            <div class="font-bold text-slate-800">${item.nama}</div>
+            <div class="text-[10px] text-slate-500">${item.jabatan || "Anggota"} &bull; ${item.waktuHadir || "Hadir"}</div>
+          </div>
+        </div>
+        <button data-kid="${item.kaderId}" class="btn-hapus-absensi text-red-500 hover:text-red-700 px-2 py-1 text-xs" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+      </div>
+    `).join("");
+
+    container.querySelectorAll(".btn-hapus-absensi").forEach((b) => {
+      b.addEventListener("click", () => {
+        const kid = b.getAttribute("data-kid");
+        const updated = getLocalAbsensi().filter((x) => !(x.agendaId === activeAbsensiAgendaId && x.kaderId === kid));
+        saveLocalAbsensi(updated);
+        postApi("delete_absensi", { agendaId: activeAbsensiAgendaId, kaderId: kid });
+        renderAbsensiList();
+      });
+    });
+  }
+
+  document.getElementById("btn-close-absensi")?.addEventListener("click", () => {
+    document.getElementById("modal-absensi-agenda")?.classList.add("hidden");
+  });
+
+  document.getElementById("btn-checkin-kader")?.addEventListener("click", () => {
+    if (!activeAbsensiAgendaId) return;
+    const sel = document.getElementById("absensi-select-kader");
+    const kid = sel?.value;
+    if (!kid) { alert("Silakan pilih nama kader terlebih dahulu!"); return; }
+    const k = (state.kaderList || []).find((x) => x.id === kid);
+    if (!k) return;
+
+    const all = getLocalAbsensi();
+    if (all.some((x) => x.agendaId === activeAbsensiAgendaId && x.kaderId === kid)) {
+      alert(`${k.nama} sudah tercatat hadir.`);
+      return;
+    }
+
+    const entry = {
+      id: `${activeAbsensiAgendaId}_${kid}`,
+      agendaId: activeAbsensiAgendaId,
+      kaderId: kid,
+      nama: k.nama,
+      jabatan: k.jabatan || "Anggota",
+      waktuHadir: new Date().toLocaleString("id-ID")
+    };
+    all.unshift(entry);
+    saveLocalAbsensi(all);
+    postApi("save_absensi", entry);
+    if (sel) sel.value = "";
+    renderAbsensiList();
+  });
 
   // --- TAB 4.5: KEUANGAN RANTING (PEMBUKUAN KAS) ---
   const containerFormTransaksi = document.getElementById("container-form-transaksi");
@@ -3584,6 +3993,7 @@ _Wassalamu'alaikum Wr. Wb._
         </td>
         <td class="py-2.5 px-3 text-slate-800 max-w-xs font-medium">
           <div>${t.keterangan}</div>
+          ${t.buktiNota ? `<button type="button" data-nota="${t.id}" class="btn-lihat-nota mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold border border-blue-200"><i class="fa-solid fa-receipt"></i> Lihat Nota</button>` : ""}
         </td>
         <td class="py-2.5 px-3 text-slate-500 text-[11px] whitespace-nowrap">${t.pj || "-"}</td>
         <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
@@ -3628,8 +4038,32 @@ _Wassalamu'alaikum Wr. Wb._
         document.getElementById("transaksi-jumlah").value = t.jumlah;
         document.getElementById("transaksi-keterangan").value = t.keterangan;
         document.getElementById("transaksi-pj").value = t.pj || "";
+        const notaHidden = document.getElementById("transaksi-bukti-nota-data");
+        const notaPrevBox = document.getElementById("transaksi-nota-preview-box");
+        const notaPrevImg = document.getElementById("transaksi-nota-preview-img");
+        if (notaHidden) notaHidden.value = t.buktiNota || "";
+        if (notaPrevBox && notaPrevImg) {
+          if (t.buktiNota) {
+            notaPrevImg.src = t.buktiNota;
+            notaPrevBox.classList.remove("hidden");
+          } else {
+            notaPrevBox.classList.add("hidden");
+          }
+        }
         document.getElementById("form-transaksi-title").textContent = "Edit Transaksi Kas: " + t.keterangan;
         containerFormTransaksi?.scrollIntoView({ behavior: "smooth" });
+      });
+    });
+
+    document.querySelectorAll(".btn-lihat-nota").forEach((b) => {
+      b.addEventListener("click", () => {
+        const id = b.getAttribute("data-nota");
+        const t = state.keuanganList.find((x) => x.id === id);
+        if (t && t.buktiNota) {
+          const img = document.getElementById("img-preview-nota-full");
+          if (img) img.src = t.buktiNota;
+          document.getElementById("modal-preview-nota")?.classList.remove("hidden");
+        }
       });
     });
 
@@ -3652,6 +4086,50 @@ _Wassalamu'alaikum Wr. Wb._
     });
   }
 
+  document.getElementById("btn-close-preview-nota")?.addEventListener("click", () => {
+    document.getElementById("modal-preview-nota")?.classList.add("hidden");
+  });
+
+  document.getElementById("transaksi-bukti-nota")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      alert("Ukuran foto nota maksimal 3MB.");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.72);
+        const hidden = document.getElementById("transaksi-bukti-nota-data");
+        const box = document.getElementById("transaksi-nota-preview-box");
+        const prevImg = document.getElementById("transaksi-nota-preview-img");
+        if (hidden) hidden.value = compressed;
+        if (prevImg) prevImg.src = compressed;
+        if (box) box.classList.remove("hidden");
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("btn-hapus-preview-nota")?.addEventListener("click", () => {
+    const inp = document.getElementById("transaksi-bukti-nota");
+    const hidden = document.getElementById("transaksi-bukti-nota-data");
+    const box = document.getElementById("transaksi-nota-preview-box");
+    if (inp) inp.value = "";
+    if (hidden) hidden.value = "";
+    if (box) box.classList.add("hidden");
+  });
+
   // Submit form transaksi kas
   formTransaksi?.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -3668,6 +4146,7 @@ _Wassalamu'alaikum Wr. Wb._
     const jumlah = parseInt(document.getElementById("transaksi-jumlah").value) || 0;
     const keterangan = document.getElementById("transaksi-keterangan").value.trim();
     const pj = document.getElementById("transaksi-pj").value.trim();
+    const buktiNota = document.getElementById("transaksi-bukti-nota-data")?.value || "";
 
     if (jumlah <= 0) {
       alert("Nominal transaksi harus lebih dari 0!");
@@ -3680,7 +4159,7 @@ _Wassalamu'alaikum Wr. Wb._
       if (idx !== -1) {
         state.keuanganList[idx] = {
           ...state.keuanganList[idx],
-          tanggal, jenis, kategori, jumlah, keterangan, pj
+          tanggal, jenis, kategori, jumlah, keterangan, pj, buktiNota
         };
         savedTrx = state.keuanganList[idx];
         addNotification("Transaksi Kas Diperbarui", `${kategori} sejumlah ${formatRupiah(jumlah)} telah diperbarui.`, "keuangan");
@@ -3688,7 +4167,7 @@ _Wassalamu'alaikum Wr. Wb._
     } else {
       const newTrx = {
         id: "TRX-" + Date.now().toString().slice(-4),
-        tanggal, jenis, kategori, jumlah, keterangan, pj
+        tanggal, jenis, kategori, jumlah, keterangan, pj, buktiNota
       };
       state.keuanganList.unshift(newTrx);
       savedTrx = newTrx;
@@ -3699,6 +4178,10 @@ _Wassalamu'alaikum Wr. Wb._
     if (savedTrx) postApi("save_keuangan", savedTrx);
     renderKeuangan();
     resetFormTransaksi();
+    const hiddenNota = document.getElementById("transaksi-bukti-nota-data");
+    const boxNota = document.getElementById("transaksi-nota-preview-box");
+    if (hiddenNota) hiddenNota.value = "";
+    if (boxNota) boxNota.classList.add("hidden");
     containerFormTransaksi?.classList.add("hidden");
     alert("Catatan transaksi kas berhasil disimpan!");
   });
@@ -5823,6 +6306,58 @@ _Wassalamu'alaikum Wr. Wb._
 
       renderLandingStats();
       renderDashboard();
+    }
+
+    // PWA Service Worker Registration
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    // Cek URL Parameter Verifikasi Keaslian E-Surat (?verify_surat=...)
+    const urlParams = new URLSearchParams(window.location.search);
+    const verifyNomor = urlParams.get("verify_surat");
+    if (verifyNomor) {
+      const modalVerify = document.getElementById("modal-verify-surat");
+      const bodyVerify = document.getElementById("verify-surat-body");
+      document.getElementById("btn-close-verify-surat")?.addEventListener("click", () => modalVerify?.classList.add("hidden"));
+      if (modalVerify && bodyVerify) {
+        modalVerify.classList.remove("hidden");
+        bodyVerify.innerHTML = `<p class="text-slate-500 italic">Memeriksa nomor surat <strong>${verifyNomor}</strong>...</p>`;
+        try {
+          const r = await fetch(`api.php?action=verify_surat&nomor=${encodeURIComponent(verifyNomor)}`);
+          const j = r.ok ? await r.json() : null;
+          const localFound = (state.arsipList || []).find((s) => s.nomorSurat === verifyNomor);
+          const d = (j && j.verified && j.data) ? j.data : localFound;
+          if (d) {
+            bodyVerify.innerHTML = `
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i>
+                <span>SURAT RESMI TERDAFTAR &amp; SAH</span>
+              </div>
+              <table class="w-full text-xs">
+                <tr><td class="py-1 text-slate-500 w-24">Nomor Surat</td><td class="font-mono font-bold">: ${d.nomor_surat || d.nomorSurat}</td></tr>
+                <tr><td class="py-1 text-slate-500">Perihal</td><td class="font-bold">: ${d.perihal}</td></tr>
+                <tr><td class="py-1 text-slate-500">Tanggal</td><td>: ${d.tgl_surat || d.tglSurat}</td></tr>
+                <tr><td class="py-1 text-slate-500">Tujuan</td><td>: ${d.tujuan}</td></tr>
+              </table>
+            `;
+          } else {
+            bodyVerify.innerHTML = `
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                Nomor surat <span class="font-mono font-bold">${verifyNomor}</span> belum diarsipkan ke database pusat (atau dicetak sebelum disimpan ke Arsip).
+              </div>
+            `;
+          }
+        } catch (err) {
+          bodyVerify.innerHTML = `<p class="text-slate-600">Nomor surat: <strong>${verifyNomor}</strong></p>`;
+        }
+      }
+    }
+
+    // Cek URL Parameter Absensi QR (?absen_agenda=...)
+    const absenAgendaId = urlParams.get("absen_agenda");
+    if (absenAgendaId && typeof openAbsensiModal === "function") {
+      setTimeout(() => openAbsensiModal(absenAgendaId), 500);
     }
   });
 });
