@@ -3703,9 +3703,9 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
                 <div id="kta-back-misi" class="whitespace-pre-line">-</div>
               </div>
             </div>
-            <div class="border-t border-white/15 pt-1 flex items-center justify-between text-[7px] text-emerald-200">
-              <span>Khidmah Aswaja An-Nahdliyyah</span>
-              <span class="font-bold text-gold">8,56 &times; 5,398 cm</span>
+            <div class="border-t border-white/15 pt-1 text-[6.5px] leading-[1.2] text-emerald-100 space-y-0.5">
+              <div class="truncate" id="kta-back-alamat">Sekretariat: Jl. Raya Jatinom, Kec. Kanigoro, Kab. Blitar</div>
+              <div class="truncate text-gold font-semibold" id="kta-back-medsos">IG: @ansor_jatinom &bull; FB: ansor.jatinom</div>
             </div>
           </div>
         </div>
@@ -3873,9 +3873,9 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
                   <div id="pa-kta-back-misi" class="whitespace-pre-line">-</div>
                 </div>
               </div>
-              <div class="border-t border-white/15 pt-1 flex items-center justify-between text-[7px] text-emerald-200">
-                <span>Khidmah Aswaja An-Nahdliyyah</span>
-                <span class="font-bold text-gold">8,56 &times; 5,398 cm</span>
+              <div class="border-t border-white/15 pt-1 text-[6.5px] leading-[1.2] text-emerald-100 space-y-0.5">
+                <div class="truncate" id="pa-kta-back-alamat">Sekretariat: Jl. Raya Jatinom, Kec. Kanigoro, Kab. Blitar</div>
+                <div class="truncate text-gold font-semibold" id="pa-kta-back-medsos">IG: @ansor_jatinom &bull; FB: ansor.jatinom</div>
               </div>
             </div>
           </div>

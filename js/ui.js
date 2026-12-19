@@ -618,6 +618,16 @@ document.addEventListener("DOMContentLoaded", () => {
     setTxt("pa-kta-back-visi", ktaVisi);
     setTxt("pa-kta-back-misi", ktaMisi);
 
+    const ktaAlamat = state.settings?.alamatSekretariat || "Jl. Raya Jatinom, Kec. Kanigoro, Kab. Blitar 66171";
+    const medsosList = [];
+    if (state.settings?.medsosInstagram) medsosList.push("IG: " + state.settings.medsosInstagram.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "@").replace(/\/$/, ""));
+    if (state.settings?.medsosFacebook) medsosList.push("FB: " + state.settings.medsosFacebook.replace(/^https?:\/\/(www\.)?facebook\.com\//i, "").replace(/\/$/, ""));
+    if (state.settings?.medsosYoutube) medsosList.push("YT: " + state.settings.medsosYoutube.replace(/^https?:\/\/(www\.)?youtube\.com\//i, "").replace(/\/$/, ""));
+    if (state.settings?.medsosTiktok) medsosList.push("TT: " + state.settings.medsosTiktok.replace(/^https?:\/\/(www\.)?tiktok\.com\//i, "").replace(/\/$/, ""));
+    const ktaMedsos = medsosList.length > 0 ? medsosList.join(" • ") : "IG: @ansor_jatinom • FB: ansor.jatinom";
+    setTxt("pa-kta-back-alamat", "Sekretariat: " + ktaAlamat);
+    setTxt("pa-kta-back-medsos", ktaMedsos);
+
     const qrBox = document.getElementById("pa-kta-qr");
     if (qrBox && typeof QRCode !== "undefined") {
       qrBox.innerHTML = "";
@@ -3283,6 +3293,18 @@ document.addEventListener("DOMContentLoaded", () => {
       const elMisi = document.getElementById("kta-back-misi");
       if (elVisi) elVisi.textContent = ktaVisi;
       if (elMisi) elMisi.textContent = ktaMisi;
+
+      const ktaAlamat = state.settings?.alamatSekretariat || "Jl. Raya Jatinom, Kec. Kanigoro, Kab. Blitar 66171";
+      const medsosList = [];
+      if (state.settings?.medsosInstagram) medsosList.push("IG: " + state.settings.medsosInstagram.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "@").replace(/\/$/, ""));
+      if (state.settings?.medsosFacebook) medsosList.push("FB: " + state.settings.medsosFacebook.replace(/^https?:\/\/(www\.)?facebook\.com\//i, "").replace(/\/$/, ""));
+      if (state.settings?.medsosYoutube) medsosList.push("YT: " + state.settings.medsosYoutube.replace(/^https?:\/\/(www\.)?youtube\.com\//i, "").replace(/\/$/, ""));
+      if (state.settings?.medsosTiktok) medsosList.push("TT: " + state.settings.medsosTiktok.replace(/^https?:\/\/(www\.)?tiktok\.com\//i, "").replace(/\/$/, ""));
+      const ktaMedsos = medsosList.length > 0 ? medsosList.join(" • ") : "IG: @ansor_jatinom • FB: ansor.jatinom";
+      const elKtaAlamat = document.getElementById("kta-back-alamat");
+      const elKtaMedsos = document.getElementById("kta-back-medsos");
+      if (elKtaAlamat) elKtaAlamat.textContent = "Sekretariat: " + ktaAlamat;
+      if (elKtaMedsos) elKtaMedsos.textContent = ktaMedsos;
 
       const qrContainer = document.getElementById("kta-qr-code");
       if (qrContainer && typeof QRCode !== "undefined") {
