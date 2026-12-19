@@ -106,7 +106,10 @@ switch ($action) {
 
     case 'get_users':
         @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `pending_pin` VARCHAR(50) DEFAULT NULL");
-        $res = $conn->query("SELECT `id`, `user_id`, `username`, `nama`, `role`, `pin`, `pending_pin`, `email`, `akses`, `status` FROM `users`");
+        @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `must_change_pin` TINYINT(1) DEFAULT 0");
+        // Tandai akun non-Super Admin yang masih memakai PIN default '1234' agar wajib ubah saat login pertama kali
+        @$conn->query("UPDATE `users` SET `must_change_pin`=1 WHERE `role`!='Super Admin' AND `role`!='Anggota' AND `pin`='1234'");
+        $res = $conn->query("SELECT `id`, `user_id`, `username`, `nama`, `role`, `pin`, `must_change_pin`, `pending_pin`, `email`, `akses`, `status` FROM `users`");
         $data = [];
         if ($res) {
             while ($row = $res->fetch_assoc()) {
@@ -368,11 +371,35 @@ switch ($action) {
             $response = ['success' => false, 'message' => 'Data User ID atau Sandi/PIN baru tidak valid.'];
             break;
         }
-        $q = "UPDATE `users` SET `pin`='$newPin', `pending_pin`=NULL WHERE `user_id`='$userId'";
+        @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `must_change_pin` TINYINT(1) DEFAULT 0");
+        $mustChange = ($newPin === '1234') ? 1 : 0;
+        $q = "UPDATE `users` SET `pin`='$newPin', `must_change_pin`=IF(`role`='Super Admin', 0, $mustChange), `pending_pin`=NULL WHERE `user_id`='$userId'";
         if ($conn->query($q)) {
             $response = ['success' => true, 'message' => 'Sandi/PIN akun pengguna berhasil diperbarui oleh Super Admin.'];
         } else {
             $response = ['success' => false, 'message' => 'Gagal memperbarui sandi: ' . $conn->error];
+        }
+        break;
+
+    case 'change_first_login_pin':
+        @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `must_change_pin` TINYINT(1) DEFAULT 0");
+        @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `pending_pin` VARCHAR(50) DEFAULT NULL");
+        $userId = $conn->real_escape_string($input['user_id'] ?? '');
+        $newPinRaw = trim($input['new_pin'] ?? '');
+        if (!$userId || strlen($newPinRaw) < 4) {
+            $response = ['success' => false, 'message' => 'Password / PIN baru minimal 4 karakter.'];
+            break;
+        }
+        if ($newPinRaw === '1234') {
+            $response = ['success' => false, 'message' => 'Password / PIN baru tidak boleh sama dengan default (1234).'];
+            break;
+        }
+        $newPin = $conn->real_escape_string($newPinRaw);
+        $q = "UPDATE `users` SET `pin`='$newPin', `must_change_pin`=0, `pending_pin`=NULL WHERE `user_id`='$userId' AND `role`!='Super Admin'";
+        if ($conn->query($q)) {
+            $response = ['success' => true, 'message' => 'Password baru berhasil disimpan.'];
+        } else {
+            $response = ['success' => false, 'message' => 'Gagal memperbarui password: ' . $conn->error];
         }
         break;
 

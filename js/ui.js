@@ -462,18 +462,106 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function applyLoginSession(user) {
+  let pendingFirstLoginUser = null;
+  const modalWajibUbahPass = document.getElementById("modal-wajib-ubah-password");
+  const formWajibUbahPass = document.getElementById("form-wajib-ubah-password");
+
+  function finalizeLoginSession(user) {
     state.currentUser = user;
     AnsorStore.setCurrentUser(user);
     sessionStorage.setItem("sahabat_session_active", "true");
     updateHeaderUserBadge();
     applyRoleRestrictions();
     modalLoginPortal.classList.add("hidden");
+    if (modalWajibUbahPass) modalWajibUbahPass.classList.add("hidden");
     switchToAppMode();
     switchTab("tab-dashboard");
     addNotification("Sesi Masuk Berhasil", `Anda masuk sebagai ${user.role}.`, "info");
     if (typeof renderKeuangan === "function") renderKeuangan();
   }
+
+  function applyLoginSession(user) {
+    const mustChange = Boolean(
+      user.role !== "Super Admin" &&
+      (Number(user.must_change_pin) === 1 || (user.role !== "Anggota" && String(user.pin) === "1234"))
+    );
+
+    if (mustChange && modalWajibUbahPass) {
+      pendingFirstLoginUser = user;
+      const roleLabel = document.getElementById("first-login-role-label");
+      if (roleLabel) roleLabel.textContent = `${user.role} (@${user.username})`;
+      const errBox = document.getElementById("first-login-error");
+      if (errBox) errBox.classList.add("hidden");
+      formWajibUbahPass?.reset();
+      modalLoginPortal.classList.add("hidden");
+      modalWajibUbahPass.classList.remove("hidden");
+      setTimeout(() => document.getElementById("first-login-new-pin")?.focus(), 80);
+      return;
+    }
+
+    finalizeLoginSession(user);
+  }
+
+  formWajibUbahPass?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!pendingFirstLoginUser) return;
+
+    const newPin = document.getElementById("first-login-new-pin")?.value.trim() || "";
+    const confirmPin = document.getElementById("first-login-confirm-pin")?.value.trim() || "";
+    const errBox = document.getElementById("first-login-error");
+
+    const showErr = (msg) => {
+      if (!errBox) return;
+      errBox.textContent = msg;
+      errBox.classList.remove("hidden");
+    };
+
+    if (newPin.length < 4) {
+      showErr("Password / PIN baru minimal harus 4 karakter.");
+      return;
+    }
+    if (newPin === "1234") {
+      showErr("Password / PIN baru tidak boleh sama dengan password default (1234).");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      showErr("Konfirmasi password / PIN tidak cocok.");
+      return;
+    }
+
+    const uid = pendingFirstLoginUser.user_id || pendingFirstLoginUser.id;
+    try {
+      const resp = await fetch("api.php?action=change_first_login_pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: uid, new_pin: newPin })
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json && json.success === false) {
+          showErr(json.message || "Gagal menyimpan password baru.");
+          return;
+        }
+      }
+    } catch (err) {
+      // Fallback offline localStorage
+    }
+
+    pendingFirstLoginUser.pin = newPin;
+    pendingFirstLoginUser.must_change_pin = 0;
+    pendingFirstLoginUser.pending_pin = null;
+
+    const idx = state.usersList.findIndex((u) => (u.user_id || u.id) === uid || u.username === pendingFirstLoginUser.username);
+    if (idx !== -1) {
+      state.usersList[idx] = { ...state.usersList[idx], pin: newPin, must_change_pin: 0, pending_pin: null };
+    }
+    AnsorStore.saveUsers(state.usersList);
+
+    const userToEnter = pendingFirstLoginUser;
+    pendingFirstLoginUser = null;
+    finalizeLoginSession(userToEnter);
+    alert("Password baru berhasil disimpan! Anda sekarang masuk ke Dashboard.");
+  });
 
   function updateHeaderUserBadge() {
     const u = state.currentUser || state.usersList[0];

@@ -3548,6 +3548,44 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
     </div>
   </div>
 
+  <!-- ==================== MODAL: WAJIB UBAH PASSWORD PERTAMA KALI ==================== -->
+  <div id="modal-wajib-ubah-password" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-amber-400">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-4 text-white flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-lg shrink-0">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <h3 class="font-black text-sm tracking-wide uppercase">Wajib Ubah Password</h3>
+          <p class="text-[11px] text-amber-50">Keamanan Login Pertama Kali Akun Pengurus</p>
+        </div>
+      </div>
+
+      <form id="form-wajib-ubah-password" class="p-6 space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed">
+          Akun <strong id="first-login-role-label">Pengurus</strong> masih menggunakan password default (<code>1234</code>). Demi keamanan, Anda <strong>wajib membuat password / PIN baru</strong> sebelum dapat masuk ke sistem.
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Password / PIN Baru * <span class="font-normal text-slate-400">(minimal 4 karakter)</span></label>
+          <input type="password" id="first-login-new-pin" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white font-mono text-sm" placeholder="Masukkan password baru" required minlength="4" autocomplete="new-password">
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Konfirmasi Password / PIN Baru *</label>
+          <input type="password" id="first-login-confirm-pin" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white font-mono text-sm" placeholder="Ulangi password baru" required minlength="4" autocomplete="new-password">
+        </div>
+
+        <div id="first-login-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold text-[11px]"></div>
+
+        <button type="submit" class="w-full py-3 bg-gradient-to-r from-ansor to-emerald-700 hover:from-emerald-800 hover:to-emerald-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-md transition text-sm">
+          <i class="fa-solid fa-check-circle text-gold"></i>
+          <span>Simpan Password Baru &amp; Masuk Dashboard</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- SCRIPT ENGINE -->
   <script src="js/app.js?v=<?= $vApp ?>"></script>
   <script src="js/ui.js?v=<?= $vUi ?>"></script>
