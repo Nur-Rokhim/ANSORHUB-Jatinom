@@ -2621,6 +2621,7 @@ document.addEventListener("DOMContentLoaded", () => {
           tbodyDH.innerHTML = rowsHtml;
         }
       }
+    }
     if (elMengetahui && !isMds) elMengetahui.classList.add("hidden");
     if (elPage2DH && !isMds) elPage2DH.classList.add("hidden");
 
