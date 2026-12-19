@@ -607,11 +607,22 @@ document.addEventListener("DOMContentLoaded", () => {
     setTxt("pa-kta-nia", matchedKader?.nia ? `NIA: ${matchedKader.nia}` : `ID: ${matchedKader?.id || u.user_id || u.id || "-"}`);
     setTxt("pa-kta-jabatan", `${matchedKader?.jabatan || u.role} • ${matchedKader?.alamat || "Desa Jatinom"}`);
 
+    const ktaVisi = state.settings?.visi || "Terwujudnya pemuda Desa Jatinom yang berkarakter islami Ahlussunnah Wal Jama'ah An-Nahdliyyah, berdaya guna, dan militan.";
+    const ktaMisi = state.settings?.misi || "1. Pengkaderan Terstruktur (PKD & Diklatsar).\n2. Istiqomah majelis dzikir, shalawat & tahlil.\n3. Satu komando dalam khidmah & bela bangsa.\n4. Digitalisasi administrasi & kemandirian kader.";
+
+    const logoAnsorHTML = getLogoHTML("ansor");
+    const logoFront = document.getElementById("pa-kta-logo-front");
+    const logoBack = document.getElementById("pa-kta-logo-back");
+    if (logoFront) logoFront.innerHTML = logoAnsorHTML;
+    if (logoBack) logoBack.innerHTML = logoAnsorHTML;
+    setTxt("pa-kta-back-visi", ktaVisi);
+    setTxt("pa-kta-back-misi", ktaMisi);
+
     const qrBox = document.getElementById("pa-kta-qr");
     if (qrBox && typeof QRCode !== "undefined") {
       qrBox.innerHTML = "";
       const payload = `SAHABAT-JATINOM|${matchedKader?.id || u.user_id || u.id}|${matchedKader?.nia || "-"}|${matchedKader?.nama || u.nama}`;
-      new QRCode(qrBox, { text: payload, width: 56, height: 56, correctLevel: QRCode.CorrectLevel.M });
+      new QRCode(qrBox, { text: payload, width: 52, height: 52, correctLevel: QRCode.CorrectLevel.M });
     }
 
     const msgBox = document.getElementById("pa-pin-msg");
@@ -624,13 +635,43 @@ document.addEventListener("DOMContentLoaded", () => {
     modalProfilAkun?.classList.add("hidden");
   });
 
-  document.getElementById("btn-pa-cetak-kta")?.addEventListener("click", () => {
-    const cardEl = document.getElementById("pa-kta-preview");
+  function printKtaElement(cardEl) {
     if (!cardEl) return;
-    const win = window.open("", "_blank", "width=500,height=400");
+    const win = window.open("", "_blank", "width=760,height=600");
     if (!win) return;
-    win.document.write(`<html><head><title>KTA Digital - SAHABAT Jatinom</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="p-6 flex justify-center bg-slate-100">${cardEl.outerHTML}<script>setTimeout(() => window.print(), 500);<\/script></body></html>`);
+    win.document.write(`
+      <html>
+        <head>
+          <title>Cetak KTA Digital (8,56 x 5,398 cm) - PR GP Ansor Ranting Jatinom</title>
+          <script src="https://cdn.tailwindcss.com"><\/script>
+          <style>
+            @page { size: A4 portrait; margin: 15mm; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
+            body { font-family: 'Plus Jakarta Sans', Arial, sans-serif; background: #ffffff; margin: 0; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+            .kta-card-cr80 {
+              width: 8.56cm !important;
+              height: 5.398cm !important;
+              min-width: 8.56cm !important;
+              min-height: 5.398cm !important;
+              max-width: 8.56cm !important;
+              max-height: 5.398cm !important;
+              background: linear-gradient(135deg, #004d28 0%, #006837 55%, #00875a 100%) !important;
+              color: #ffffff !important;
+              page-break-inside: avoid;
+            }
+            .text-gold { color: #ffc72c !important; }
+            .bg-gold { background-color: #ffc72c !important; }
+            .border-gold\\/70 { border-color: rgba(255, 199, 44, 0.7) !important; }
+          </style>
+        </head>
+        <body>${cardEl.outerHTML}<script>setTimeout(() => window.print(), 600);<\/script></body>
+      </html>
+    `);
     win.document.close();
+  }
+
+  document.getElementById("btn-pa-cetak-kta")?.addEventListener("click", () => {
+    printKtaElement(document.getElementById("pa-kta-preview"));
   });
 
   document.getElementById("form-profil-akun-password")?.addEventListener("submit", async (e) => {
@@ -3230,11 +3271,24 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("kta-kaderisasi").textContent = `Kaderisasi: ${k.kaderisasi || "Belum Kaderisasi"}${k.kaderisasiKhusus && k.kaderisasiKhusus !== "Belum Ada" ? " (" + k.kaderisasiKhusus + ")" : ""}`;
       document.getElementById("kta-banom-badge").textContent = primaryBanom;
 
+      const logoAnsorHTML = getLogoHTML("ansor");
+      const ktaLogoFront = document.getElementById("kta-logo-front");
+      const ktaLogoBack = document.getElementById("kta-logo-back");
+      if (ktaLogoFront) ktaLogoFront.innerHTML = logoAnsorHTML;
+      if (ktaLogoBack) ktaLogoBack.innerHTML = logoAnsorHTML;
+
+      const ktaVisi = state.settings?.visi || "Terwujudnya pemuda Desa Jatinom yang berkarakter islami Ahlussunnah Wal Jama'ah An-Nahdliyyah, berdaya guna, dan militan.";
+      const ktaMisi = state.settings?.misi || "1. Pengkaderan Terstruktur (PKD & Diklatsar).\n2. Istiqomah majelis dzikir, shalawat & tahlil.\n3. Satu komando dalam khidmah & bela bangsa.\n4. Digitalisasi administrasi & kemandirian kader.";
+      const elVisi = document.getElementById("kta-back-visi");
+      const elMisi = document.getElementById("kta-back-misi");
+      if (elVisi) elVisi.textContent = ktaVisi;
+      if (elMisi) elMisi.textContent = ktaMisi;
+
       const qrContainer = document.getElementById("kta-qr-code");
       if (qrContainer && typeof QRCode !== "undefined") {
         qrContainer.innerHTML = "";
         const payload = `SAHABAT-JATINOM|${k.id}|${k.nia || "-"}|${k.nama}`;
-        new QRCode(qrContainer, { text: payload, width: 68, height: 68, correctLevel: QRCode.CorrectLevel.M });
+        new QRCode(qrContainer, { text: payload, width: 54, height: 54, correctLevel: QRCode.CorrectLevel.M });
       }
       modalKta.classList.remove("hidden");
     }
@@ -3243,12 +3297,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("modal-kta-digital")?.classList.add("hidden");
     });
     document.getElementById("btn-cetak-kta")?.addEventListener("click", () => {
-      const cardEl = document.getElementById("kta-card-preview");
-      if (!cardEl) return;
-      const win = window.open("", "_blank", "width=500,height=400");
-      if (!win) return;
-      win.document.write(`<html><head><title>KTA Digital - SAHABAT Jatinom</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="p-6 flex justify-center bg-slate-100">${cardEl.outerHTML}<script>setTimeout(() => window.print(), 500);<\/script></body></html>`);
-      win.document.close();
+      printKtaElement(document.getElementById("kta-card-preview"));
     });
 
     document.querySelectorAll(".btn-hapus-kader").forEach((b) => {

@@ -1655,3 +1655,20 @@ body.viewing-app #view-landing-page {
     break-inside: avoid !important;
   }
 }
+
+/* ============================================================
+ * KTA DIGITAL STANDAR ID-1 / CR80 (8,56 cm x 5,398 cm)
+ * ============================================================ */
+.kta-card-cr80 {
+  width: 8.56cm !important;
+  height: 5.398cm !important;
+  min-width: 8.56cm !important;
+  min-height: 5.398cm !important;
+  max-width: 8.56cm !important;
+  max-height: 5.398cm !important;
+  box-sizing: border-box !important;
+  background: linear-gradient(135deg, #004d28 0%, #006837 55%, #00875a 100%) !important;
+  color: #ffffff !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
