@@ -361,21 +361,25 @@ switch ($action) {
 
     case 'update_user_pin':
         $userId = $conn->real_escape_string($input['user_id'] ?? '');
-        $newPin = $conn->real_escape_string($input['new_pin'] ?? '');
+        $newPinRaw = trim($input['new_pin'] ?? '');
         $callerRole = $input['caller_role'] ?? '';
-        if ($callerRole !== 'Super Admin') {
-            $response = ['success' => false, 'message' => 'Hanya Super Admin yang memiliki hak akses untuk mengubah sandi/PIN akun pengguna.'];
+        $callerUserId = $input['caller_user_id'] ?? '';
+        $isSelfChange = ($callerUserId !== '' && $callerUserId === ($input['user_id'] ?? ''));
+
+        if ($callerRole !== 'Super Admin' && !$isSelfChange) {
+            $response = ['success' => false, 'message' => 'Anda hanya diperbolehkan mengubah sandi akun milik sendiri atau oleh Super Admin.'];
             break;
         }
-        if (!$userId || !$newPin) {
-            $response = ['success' => false, 'message' => 'Data User ID atau Sandi/PIN baru tidak valid.'];
+        if (!$userId || strlen($newPinRaw) < 4) {
+            $response = ['success' => false, 'message' => 'Data User ID tidak valid atau password minimal 4 karakter.'];
             break;
         }
+        $newPin = $conn->real_escape_string($newPinRaw);
         @$conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `must_change_pin` TINYINT(1) DEFAULT 0");
-        $mustChange = ($newPin === '1234') ? 1 : 0;
+        $mustChange = ($newPinRaw === '1234') ? 1 : 0;
         $q = "UPDATE `users` SET `pin`='$newPin', `must_change_pin`=IF(`role`='Super Admin', 0, $mustChange), `pending_pin`=NULL WHERE `user_id`='$userId'";
         if ($conn->query($q)) {
-            $response = ['success' => true, 'message' => 'Sandi/PIN akun pengguna berhasil diperbarui oleh Super Admin.'];
+            $response = ['success' => true, 'message' => 'Sandi/PIN akun pengguna berhasil diperbarui.'];
         } else {
             $response = ['success' => false, 'message' => 'Gagal memperbarui sandi: ' . $conn->error];
         }

@@ -4939,18 +4939,6 @@ _Wassalamu'alaikum Wr. Wb._
             <h4 class="font-bold text-slate-800 text-sm">${u.nama}</h4>
             <div class="text-[11px] font-mono text-slate-500 mt-0.5">@${u.username} &bull; PIN: ${isSuperAdmin ? `<span class="font-bold text-slate-700">${u.pin}</span>` : "••••"}</div>
             <p class="text-[11px] text-slate-600 mt-1">${u.akses}</p>
-            ${hasPendingPass ? `
-              <div class="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1.5">
-                <div class="font-bold flex items-center gap-1"><i class="fa-solid fa-clock text-amber-600"></i> Permohonan Ubah Password</div>
-                ${isSuperAdmin ? `
-                  <div class="font-mono text-[10.5px]">Password diajukan: <strong>${u.pending_pin}</strong></div>
-                  <div class="flex items-center gap-1.5 pt-1">
-                    <button data-uid="${u.user_id || u.id}" class="btn-approve-pass-req flex-1 py-1 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold">Setujui</button>
-                    <button data-uid="${u.user_id || u.id}" class="btn-reject-pass-req py-1 px-2 rounded bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10.5px] font-bold">Tolak</button>
-                  </div>
-                ` : `<div class="text-[10px] text-amber-700">Menunggu persetujuan Super Admin</div>`}
-              </div>
-            ` : ""}
           </div>
         </div>
 
@@ -4967,17 +4955,17 @@ _Wassalamu'alaikum Wr. Wb._
           </button>
           `}
           ${isSuperAdmin ? `
-          <button data-id="${u.id}" class="btn-edit-user-pin text-xs px-2.5 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-semibold flex items-center gap-1 transition" title="Ubah Sandi / PIN Akun (Khusus Super Admin)">
+          <button data-id="${u.id}" class="btn-edit-user-pin text-xs px-2.5 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-semibold flex items-center gap-1 transition" title="Ubah Sandi / PIN Akun (Super Admin)">
             <i class="fa-solid fa-key text-[10px]"></i>
             <span>Ubah PIN</span>
           </button>
-          ` : (u.role !== "Super Admin" && isCurrent) ? `
-          <button data-uid="${u.user_id || u.id}" class="btn-request-pass-change text-xs px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-semibold flex items-center gap-1 transition" title="Ajukan permohonan ubah password ke Super Admin">
+          ` : isCurrent ? `
+          <button data-uid="${u.user_id || u.id}" class="btn-change-own-pin text-xs px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 font-semibold flex items-center gap-1 transition" title="Ubah Password / PIN Akun Anda Sendiri">
             <i class="fa-solid fa-key text-[10px]"></i>
-            <span>Ajukan Ubah Sandi</span>
+            <span>Ubah Sandi</span>
           </button>
           ` : `
-          <span class="text-[11px] text-slate-400 font-medium flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 border border-slate-200 select-none cursor-not-allowed" title="Pengaturan kata sandi/PIN hanya dapat dilakukan oleh Super Admin">
+          <span class="text-[11px] text-slate-400 font-medium flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 border border-slate-200 select-none cursor-not-allowed" title="Pengaturan kata sandi akun lain hanya oleh Super Admin">
             <i class="fa-solid fa-lock text-[10px] text-slate-400"></i>
             <span>Sandi Terkunci</span>
           </span>
@@ -5042,53 +5030,45 @@ _Wassalamu'alaikum Wr. Wb._
       });
     });
 
-    // Ajukan Permohonan Ubah Password (Semua Akun selain Super Admin)
-    document.querySelectorAll(".btn-request-pass-change").forEach((btn) => {
+    // Ubah Password Sendiri Secara Langsung (Tanpa Permohonan/Pengajuan)
+    document.querySelectorAll(".btn-change-own-pin").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const uid = btn.getAttribute("data-uid");
-        const found = state.usersList.find((x) => (x.user_id || x.id) === uid);
-        if (!found || found.role === "Super Admin") return;
+        const found = state.usersList.find((x) => (x.user_id || x.id) === uid || x.username === state.currentUser?.username);
+        if (!found) return;
 
-        const newPin = prompt(`Masukkan Password / PIN baru yang ingin Anda ajukan untuk akun ${found.nama} (@${found.username}):`);
-        if (newPin && newPin.trim()) {
-          found.pending_pin = newPin.trim();
-          AnsorStore.saveUsers(state.usersList);
-          await postApi("request_password_change", { user_id: found.user_id || found.id, new_pin: newPin.trim() });
-          addNotification("Permohonan Ubah Sandi", `${found.nama} (@${found.username}) mengajukan perubahan password.`, "info");
-          renderUserCards();
-          alert("Permohonan ubah password berhasil dikirim dan menunggu persetujuan Super Admin!");
+        const newPin = prompt(`Masukkan Password / PIN baru untuk akun Anda (${found.nama} - @${found.username}):\n(Minimal 4 karakter, tidak boleh 1234)`);
+        if (newPin === null) return;
+        const cleanPin = newPin.trim();
+        if (cleanPin.length < 4) {
+          alert("Password / PIN baru minimal harus 4 karakter!");
+          return;
         }
-      });
-    });
+        if (found.role !== "Super Admin" && cleanPin === "1234") {
+          alert("Password / PIN baru tidak boleh menggunakan default (1234)!");
+          return;
+        }
 
-    // Persetujuan / Penolakan Permohonan Ubah Password (Khusus Super Admin)
-    async function handlePassRequest(uid, decision) {
-      if (!isSuperAdmin) return;
-      const found = state.usersList.find((x) => (x.user_id || x.id) === uid);
-      if (!found || !found.pending_pin) return;
-
-      await postApi("handle_password_request", {
-        user_id: found.user_id || found.id,
-        decision,
-        caller_role: state.currentUser.role
-      });
-
-      if (decision === "approve") {
-        found.pin = found.pending_pin;
+        found.pin = cleanPin;
+        found.must_change_pin = 0;
         found.pending_pin = null;
-        addNotification("Password Disetujui", `Password baru untuk ${found.nama} (@${found.username}) telah diaktifkan.`, "info");
-      } else {
-        found.pending_pin = null;
-      }
-      AnsorStore.saveUsers(state.usersList);
-      renderUserCards();
-    }
+        if (state.currentUser && (state.currentUser.username === found.username || (state.currentUser.user_id || state.currentUser.id) === (found.user_id || found.id))) {
+          state.currentUser.pin = cleanPin;
+          state.currentUser.must_change_pin = 0;
+          AnsorStore.setCurrentUser(state.currentUser);
+        }
+        AnsorStore.saveUsers(state.usersList);
 
-    container.querySelectorAll(".btn-approve-pass-req").forEach((b) => {
-      b.addEventListener("click", () => handlePassRequest(b.getAttribute("data-uid"), "approve"));
-    });
-    container.querySelectorAll(".btn-reject-pass-req").forEach((b) => {
-      b.addEventListener("click", () => handlePassRequest(b.getAttribute("data-uid"), "reject"));
+        await postApi("update_user_pin", {
+          user_id: found.user_id || found.id,
+          new_pin: cleanPin,
+          caller_role: state.currentUser?.role || "",
+          caller_user_id: state.currentUser?.user_id || state.currentUser?.id || ""
+        });
+
+        renderUserCards();
+        alert("Password / PIN akun Anda berhasil diubah secara langsung!");
+      });
     });
 
     renderAnggotaAccountsSection();
