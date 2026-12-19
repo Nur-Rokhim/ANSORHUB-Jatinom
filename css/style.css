@@ -1672,3 +1672,47 @@ body.viewing-app #view-landing-page {
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
 }
+
+/* ============================================================
+ * RESPONSIF HANDPHONE (MOBILE <= 640px)
+ * ============================================================ */
+@media screen and (max-width: 640px) {
+  /* Skala pas preview KTA di layar HP kecil tanpa mengubah ukuran cetak */
+  .kta-card-cr80 {
+    zoom: 0.88;
+  }
+
+  /* Header lebih ringkas di HP */
+  header.sticky {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+
+  #page-active-title {
+    font-size: 0.85rem !important;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Padding konten utama lebih lega di HP */
+  main {
+    padding: 0.75rem !important;
+  }
+
+  .dash-stat-card {
+    padding: 0.85rem 1rem !important;
+  }
+
+  /* Tabel responsif sentuhan halus di HP */
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  .kta-card-cr80 {
+    zoom: 0.78;
+  }
+}

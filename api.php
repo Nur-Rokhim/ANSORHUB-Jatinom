@@ -70,8 +70,8 @@ switch ($action) {
         break;
 
     case 'save_pengurus':
-        $input = json_decode(file_get_contents('php://input'), true);
-        if ($input) {
+        @$conn->query("ALTER TABLE `pengurus` MODIFY COLUMN `id` BIGINT NOT NULL AUTO_INCREMENT");
+        if ($input && !empty($input['nama'])) {
             $lembaga = $conn->real_escape_string($input['lembaga'] ?? 'Ansor');
             $jabatan = $conn->real_escape_string($input['jabatan'] ?? '');
             $nama = $conn->real_escape_string($input['nama'] ?? '');
@@ -79,27 +79,31 @@ switch ($action) {
             $kontak = $conn->real_escape_string($input['kontak'] ?? '-');
             $urutan = intval($input['urutan'] ?? 99);
 
-            if (isset($input['id']) && $input['id'] > 0) {
-                $id = intval($input['id']);
-                $check = $conn->query("SELECT `id` FROM `pengurus` WHERE `id`=$id");
+            $idDigits = preg_replace('/[^0-9]/', '', (string)($input['id'] ?? ''));
+            if ($idDigits !== '' && $idDigits !== '0') {
+                $check = $conn->query("SELECT `id` FROM `pengurus` WHERE `id`=$idDigits");
                 if ($check && $check->num_rows > 0) {
-                    $q = "UPDATE `pengurus` SET `lembaga`='$lembaga', `jabatan`='$jabatan', `nama`='$nama', `nia`='$nia', `kontak`='$kontak', `urutan`=$urutan WHERE `id`=$id";
+                    $q = "UPDATE `pengurus` SET `lembaga`='$lembaga', `jabatan`='$jabatan', `nama`='$nama', `nia`='$nia', `kontak`='$kontak', `urutan`=$urutan WHERE `id`=$idDigits";
                 } else {
-                    $q = "INSERT INTO `pengurus` (`id`, `lembaga`, `jabatan`, `nama`, `nia`, `kontak`, `urutan`) VALUES ($id, '$lembaga', '$jabatan', '$nama', '$nia', '$kontak', $urutan)";
+                    $q = "INSERT INTO `pengurus` (`id`, `lembaga`, `jabatan`, `nama`, `nia`, `kontak`, `urutan`) VALUES ($idDigits, '$lembaga', '$jabatan', '$nama', '$nia', '$kontak', $urutan)";
                 }
             } else {
                 $q = "INSERT INTO `pengurus` (`lembaga`, `jabatan`, `nama`, `nia`, `kontak`, `urutan`) VALUES ('$lembaga', '$jabatan', '$nama', '$nia', '$kontak', $urutan)";
             }
-            $conn->query($q);
-            $response = ['success' => true, 'message' => 'Data pengurus berhasil disimpan'];
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Data pengurus berhasil disimpan'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menyimpan pengurus: ' . $conn->error];
+            }
         }
         break;
 
     case 'delete_pengurus':
-        $input = json_decode(file_get_contents('php://input'), true);
         if ($input && isset($input['id'])) {
-            $id = intval($input['id']);
-            $conn->query("DELETE FROM `pengurus` WHERE `id` = $id");
+            $idDigits = preg_replace('/[^0-9]/', '', (string)$input['id']);
+            if ($idDigits !== '') {
+                $conn->query("DELETE FROM `pengurus` WHERE `id` = $idDigits");
+            }
             $response = ['success' => true, 'message' => 'Data pengurus berhasil dihapus'];
         }
         break;
@@ -160,7 +164,7 @@ switch ($action) {
             $nia = $conn->real_escape_string(trim($input['nia'] ?? ''));
             $tempatLahir = $conn->real_escape_string(trim($input['tempatLahir'] ?? ''));
             $tglLahirRaw = trim($input['tglLahir'] ?? '');
-            $tglLahirSql = $tglLahirRaw ? ("'" . $conn->real_escape_string($tglLahirRaw) . "'") : "NULL";
+            $tglLahirSql = preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglLahirRaw) ? ("'" . $conn->real_escape_string($tglLahirRaw) . "'") : "NULL";
             $alamat = $conn->real_escape_string(trim($input['alamat'] ?? '-'));
             $wa = $conn->real_escape_string(trim($input['wa'] ?? '-'));
             $email = $conn->real_escape_string(trim($input['email'] ?? ''));
@@ -655,6 +659,34 @@ switch ($action) {
             $response = ['success' => true, 'verified' => true, 'data' => $res->fetch_assoc()];
         } else {
             $response = ['success' => true, 'verified' => false, 'message' => 'Nomor surat belum tercatat di arsip database atau dibuat secara offline.'];
+        }
+        break;
+
+    case 'get_settings':
+        @$conn->query("CREATE TABLE IF NOT EXISTS `app_settings` (`setting_key` VARCHAR(64) PRIMARY KEY, `setting_value` LONGTEXT DEFAULT NULL, `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $res = $conn->query("SELECT `setting_key`, `setting_value` FROM `app_settings`");
+        $data = [];
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                $decoded = json_decode($row['setting_value'], true);
+                $data[$row['setting_key']] = ($decoded !== null) ? $decoded : $row['setting_value'];
+            }
+        }
+        $response = ['success' => true, 'data' => $data];
+        break;
+
+    case 'save_settings':
+        @$conn->query("CREATE TABLE IF NOT EXISTS `app_settings` (`setting_key` VARCHAR(64) PRIMARY KEY, `setting_value` LONGTEXT DEFAULT NULL, `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $key = $conn->real_escape_string($input['key'] ?? '');
+        $valRaw = $input['value'] ?? null;
+        if ($key && $valRaw !== null) {
+            $valJson = $conn->real_escape_string(is_string($valRaw) ? $valRaw : json_encode($valRaw, JSON_UNESCAPED_UNICODE));
+            $q = "INSERT INTO `app_settings` (`setting_key`, `setting_value`) VALUES ('$key', '$valJson') ON DUPLICATE KEY UPDATE `setting_value`=VALUES(`setting_value`)";
+            if ($conn->query($q)) {
+                $response = ['success' => true, 'message' => 'Pengaturan berhasil disimpan'];
+            } else {
+                $response = ['success' => false, 'message' => 'Gagal menyimpan pengaturan: ' . $conn->error];
+            }
         }
         break;
 

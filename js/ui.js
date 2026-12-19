@@ -4866,6 +4866,7 @@ _Wassalamu'alaikum Wr. Wb._
     state.settings.visi = visi;
     state.settings.misi = misi;
     AnsorStore.saveSettings(state.settings);
+    postApi("save_settings", { key: "settings", value: state.settings });
     loadVisiMisi();
     document.getElementById("display-visi-misi")?.classList.remove("hidden");
     document.getElementById("form-visi-misi")?.classList.add("hidden");
@@ -4883,6 +4884,8 @@ _Wassalamu'alaikum Wr. Wb._
       reader.onload = (evt) => {
         const base64 = evt.target.result;
         AnsorStore.setSignature(storageKey, base64);
+        state.signatures[storageKey] = base64;
+        postApi("save_settings", { key: "signatures", value: state.signatures });
         renderSignaturesPreview();
         alert(`Berkas digital ${storageKey} berhasil diunggah!`);
       };
@@ -6234,14 +6237,42 @@ _Wassalamu'alaikum Wr. Wb._
   // XAMPP MySQL Live Check & Auto-Sync Data Real
   AnsorStore.checkXamppStatus().then(async (res) => {
     const pill = document.getElementById("sidebar-xampp-pill");
-    if (pill && res.db_connected) {
-      pill.innerHTML = `
-        <div class="flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span class="font-medium text-emerald-200">XAMPP MySQL Terhubung</span>
-        </div>
-        <span class="font-mono text-[9px] text-gold font-bold">DB: db_sahabat</span>
-      `;
+    if (res && res.db_connected) {
+      if (pill) {
+        pill.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="font-medium text-emerald-200">XAMPP MySQL Terhubung</span>
+          </div>
+          <span class="font-mono text-[9px] text-gold font-bold">DB: ${res.db_name || "db_sahabat"}</span>
+        `;
+      }
+
+      // Sinkronisasi Settings & Tanda Tangan Digital antar perangkat
+      try {
+        const respSet = await fetch("api.php?action=get_settings");
+        if (respSet.ok) {
+          const jsonSet = await respSet.json();
+          if (jsonSet && jsonSet.success && jsonSet.data) {
+            if (jsonSet.data.settings && typeof jsonSet.data.settings === "object") {
+              state.settings = { ...state.settings, ...jsonSet.data.settings };
+              AnsorStore.saveSettings(state.settings);
+            } else if (state.settings) {
+              await postApi("save_settings", { key: "settings", value: state.settings });
+            }
+            if (jsonSet.data.signatures && typeof jsonSet.data.signatures === "object") {
+              state.signatures = { ...state.signatures, ...jsonSet.data.signatures };
+              AnsorStore.saveSignatures(state.signatures);
+            } else if (state.signatures) {
+              await postApi("save_settings", { key: "signatures", value: state.signatures });
+            }
+            if (typeof populateSettingsInputs === "function") populateSettingsInputs();
+            if (typeof renderProfilDetails === "function") renderProfilDetails();
+            if (typeof renderSignaturesPreview === "function") renderSignaturesPreview();
+            if (typeof renderMedsosLinks === "function") renderMedsosLinks();
+          }
+        }
+      } catch (errSet) {}
 
       // Sinkronisasi data Users (Pengurus + Pengajuan/Akun Anggota) dari database MySQL
       try {
@@ -6283,23 +6314,25 @@ _Wassalamu'alaikum Wr. Wb._
 
           const remoteList = json.data;
           if (remoteList.length === 0 && Array.isArray(localList) && localList.length > 0 && saveAction) {
-            // DB kosong tapi data lokal ada -> unggah data lokal ke MySQL agar sinkron antar perangkat
-            localList.forEach((item) => postApi(saveAction, item));
+            // DB kosong tapi data lokal ada -> unggah data lokal ke MySQL secara berurutan agar sinkron antar perangkat
+            await Promise.allSettled(localList.map((item) => postApi(saveAction, item)));
             return localList;
           }
 
           if (remoteList.length > 0) {
             // Gabungkan item lokal yang mungkin belum sempat terkirim ke DB
             const merged = [...remoteList];
+            const toUpload = [];
             if (Array.isArray(localList) && saveAction) {
               localList.forEach((loc) => {
                 const exists = merged.some((rem) => String(rem.id) === String(loc.id));
                 if (!exists) {
                   merged.unshift(loc);
-                  postApi(saveAction, loc);
+                  toUpload.push(postApi(saveAction, loc));
                 }
               });
             }
+            if (toUpload.length > 0) await Promise.allSettled(toUpload);
             saveLocalFn(merged);
             return merged;
           }
