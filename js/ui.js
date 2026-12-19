@@ -578,15 +578,123 @@ document.addEventListener("DOMContentLoaded", () => {
     applyRoleRestrictions();
   }
 
-  // Tombol buka login modal dari header & sidebar (Ganti Akun)
+  // Modal Profil Akun (Biodata, Ubah Password, Preview KTA, Kembali ke Beranda & Logout)
+  const modalProfilAkun = document.getElementById("modal-profil-akun");
+  function openProfilAkunModal() {
+    const u = state.currentUser || state.usersList[0];
+    if (!u || !modalProfilAkun) return;
+
+    const matchedKader = (state.kaderList || []).find((k) =>
+      (k.nama && u.nama && k.nama.toLowerCase().trim() === u.nama.toLowerCase().trim()) ||
+      (k.wa && u.email && k.wa === u.email)
+    );
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt("profil-akun-nama-header", u.nama || "Profil Akun");
+    setTxt("profil-akun-role-header", `${u.role} • @${u.username}`);
+    setTxt("pa-nama", matchedKader?.nama || u.nama || "-");
+    setTxt("pa-username", "@" + (u.username || "-"));
+    setTxt("pa-role", matchedKader?.jabatan || u.role || "-");
+    setTxt("pa-kontak", matchedKader?.wa || u.email || "-");
+    setTxt("pa-akses", u.akses || "-");
+
+    // Preview KTA Digital
+    const banomStr = matchedKader
+      ? (Array.isArray(matchedKader.lembaga) ? matchedKader.lembaga.join(", ") : String(matchedKader.lembaga || "GP Ansor"))
+      : (u.role.includes("Banser") || u.role.includes("Kasat") || u.role.includes("Kasetma") ? "BANSER" : u.role.includes("MDS") ? "MDS Rijalul Ansor" : "GP Ansor");
+    setTxt("pa-kta-banom", banomStr);
+    setTxt("pa-kta-nama", matchedKader?.nama || u.nama || "-");
+    setTxt("pa-kta-nia", matchedKader?.nia ? `NIA: ${matchedKader.nia}` : `ID: ${matchedKader?.id || u.user_id || u.id || "-"}`);
+    setTxt("pa-kta-jabatan", `${matchedKader?.jabatan || u.role} • ${matchedKader?.alamat || "Desa Jatinom"}`);
+
+    const qrBox = document.getElementById("pa-kta-qr");
+    if (qrBox && typeof QRCode !== "undefined") {
+      qrBox.innerHTML = "";
+      const payload = `SAHABAT-JATINOM|${matchedKader?.id || u.user_id || u.id}|${matchedKader?.nia || "-"}|${matchedKader?.nama || u.nama}`;
+      new QRCode(qrBox, { text: payload, width: 56, height: 56, correctLevel: QRCode.CorrectLevel.M });
+    }
+
+    const msgBox = document.getElementById("pa-pin-msg");
+    if (msgBox) msgBox.classList.add("hidden");
+    document.getElementById("form-profil-akun-password")?.reset();
+    modalProfilAkun.classList.remove("hidden");
+  }
+
+  document.getElementById("btn-close-profil-akun")?.addEventListener("click", () => {
+    modalProfilAkun?.classList.add("hidden");
+  });
+
+  document.getElementById("btn-pa-cetak-kta")?.addEventListener("click", () => {
+    const cardEl = document.getElementById("pa-kta-preview");
+    if (!cardEl) return;
+    const win = window.open("", "_blank", "width=500,height=400");
+    if (!win) return;
+    win.document.write(`<html><head><title>KTA Digital - SAHABAT Jatinom</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="p-6 flex justify-center bg-slate-100">${cardEl.outerHTML}<script>setTimeout(() => window.print(), 500);<\/script></body></html>`);
+    win.document.close();
+  });
+
+  document.getElementById("form-profil-akun-password")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const u = state.currentUser;
+    if (!u) return;
+    const newPin = document.getElementById("pa-new-pin")?.value.trim() || "";
+    const confirmPin = document.getElementById("pa-confirm-pin")?.value.trim() || "";
+    const msgBox = document.getElementById("pa-pin-msg");
+
+    const showMsg = (txt, ok) => {
+      if (!msgBox) return;
+      msgBox.className = `text-[11px] font-semibold ${ok ? "text-emerald-700" : "text-red-600"}`;
+      msgBox.textContent = txt;
+      msgBox.classList.remove("hidden");
+    };
+
+    if (newPin.length < 4) { showMsg("Password / PIN minimal 4 karakter.", false); return; }
+    if (u.role !== "Super Admin" && newPin === "1234") { showMsg("Password tidak boleh default (1234).", false); return; }
+    if (newPin !== confirmPin) { showMsg("Konfirmasi password tidak cocok.", false); return; }
+
+    const uid = u.user_id || u.id;
+    u.pin = newPin;
+    u.must_change_pin = 0;
+    u.pending_pin = null;
+    AnsorStore.setCurrentUser(u);
+
+    const idx = state.usersList.findIndex((x) => (x.user_id || x.id) === uid || x.username === u.username);
+    if (idx !== -1) {
+      state.usersList[idx] = { ...state.usersList[idx], pin: newPin, must_change_pin: 0, pending_pin: null };
+    }
+    AnsorStore.saveUsers(state.usersList);
+
+    await postApi("update_user_pin", {
+      user_id: uid,
+      new_pin: newPin,
+      caller_role: u.role,
+      caller_user_id: uid
+    });
+
+    document.getElementById("form-profil-akun-password")?.reset();
+    showMsg("✅ Password berhasil diperbarui!", true);
+    if (state.activeTab === "tab-pengaturan") renderUserCards();
+  });
+
+  document.getElementById("btn-pa-beranda")?.addEventListener("click", () => {
+    modalProfilAkun?.classList.add("hidden");
+    switchToLandingMode();
+  });
+
+  document.getElementById("btn-pa-logout")?.addEventListener("click", () => {
+    modalProfilAkun?.classList.add("hidden");
+    logoutSession();
+  });
+
+  // Tombol buka login / profil akun dari header & sidebar
   document.getElementById("btn-buka-login")?.addEventListener("click", () => {
     openLoginModal();
   });
   document.getElementById("badge-active-user-container")?.addEventListener("click", () => {
-    openLoginModal();
+    openProfilAkunModal();
   });
   document.getElementById("sidebar-user-card")?.addEventListener("click", () => {
-    openLoginModal();
+    openProfilAkunModal();
     closeSidebar();
   });
   document.getElementById("sidebar-btn-login")?.addEventListener("click", () => {

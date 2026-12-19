@@ -966,7 +966,7 @@
         <div class="flex items-center gap-2 sm:gap-3">
           
           <!-- Sesi Pengguna Aktif (User Pill) -->
-          <div id="badge-active-user-container" class="flex items-center gap-2 px-3 py-1 bg-black/25 rounded-xl border border-white/20 backdrop-blur-sm cursor-pointer hover:bg-black/35 transition" title="Klik untuk ganti user">
+          <div id="badge-active-user-container" class="flex items-center gap-2 px-3 py-1 bg-black/25 rounded-xl border border-white/20 backdrop-blur-sm cursor-pointer hover:bg-black/35 transition" title="Klik untuk buka Profil Akun">
             <div class="w-7 h-7 rounded-full bg-gold text-slate-900 font-extrabold flex items-center justify-center text-xs shadow-sm">
               <i class="fa-solid fa-user-shield"></i>
             </div>
@@ -3746,6 +3746,103 @@
         <button id="btn-close-verify-surat" class="text-emerald-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div id="verify-surat-body" class="p-6 text-xs space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PROFIL AKUN PENGGUNA ==================== -->
+  <div id="modal-profil-akun" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[92] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-emerald-200 my-auto">
+      <div class="bg-gradient-to-r from-emerald-900 to-teal-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gold text-slate-900 font-black flex items-center justify-center text-base shadow">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm" id="profil-akun-nama-header">Profil Akun</h3>
+            <p class="text-[11px] text-emerald-200" id="profil-akun-role-header">Role &bull; @username</p>
+          </div>
+        </div>
+        <button id="btn-close-profil-akun" class="text-emerald-200 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs max-h-[82vh] overflow-y-auto">
+        <!-- Biodata Akun -->
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2">
+          <h4 class="font-bold text-slate-800 flex items-center gap-1.5 border-b border-slate-200 pb-2">
+            <i class="fa-solid fa-id-card-clip text-ansor"></i>
+            <span>Biodata Akun</span>
+          </h4>
+          <div class="grid grid-cols-2 gap-2.5 text-[11.5px]">
+            <div><span class="text-slate-400 block text-[10px]">Nama Akun / Lengkap</span><strong id="pa-nama" class="text-slate-800">-</strong></div>
+            <div><span class="text-slate-400 block text-[10px]">Username</span><strong id="pa-username" class="font-mono text-slate-800">-</strong></div>
+            <div><span class="text-slate-400 block text-[10px]">Role / Jabatan</span><strong id="pa-role" class="text-emerald-800">-</strong></div>
+            <div><span class="text-slate-400 block text-[10px]">Kontak / Email / WA</span><strong id="pa-kontak" class="text-slate-700">-</strong></div>
+            <div class="col-span-2"><span class="text-slate-400 block text-[10px]">Hak Akses</span><span id="pa-akses" class="text-slate-700 font-medium">-</span></div>
+          </div>
+        </div>
+
+        <!-- Preview KTA Digital -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-slate-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-id-card text-ansor"></i>
+              <span>Preview KTA Digital</span>
+            </h4>
+            <button type="button" id="btn-pa-cetak-kta" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-ansor border border-emerald-200 rounded-lg text-[11px] font-bold flex items-center gap-1">
+              <i class="fa-solid fa-print"></i> Cetak KTA
+            </button>
+          </div>
+          <div id="pa-kta-preview" class="rounded-2xl overflow-hidden shadow-md border-2 border-gold/60 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white p-4">
+            <div class="flex items-center justify-between border-b border-white/15 pb-2.5 mb-2.5">
+              <div class="flex items-center gap-2">
+                <img src="img/logo-sahabat.png" alt="Logo" class="w-8 h-8 object-contain bg-white/10 rounded-lg p-1">
+                <div class="leading-tight">
+                  <div class="text-[9px] font-black tracking-wider text-gold uppercase">Kartu Tanda Anggota</div>
+                  <div class="text-[11px] font-extrabold">PR GP ANSOR DESA JATINOM</div>
+                </div>
+              </div>
+              <span id="pa-kta-banom" class="px-2 py-0.5 rounded-full text-[9px] font-black bg-gold text-slate-900 uppercase">GP Ansor</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <div class="space-y-0.5 text-[11px] flex-1 min-w-0">
+                <div class="text-xs font-black truncate" id="pa-kta-nama">-</div>
+                <div class="font-mono text-[10.5px] font-bold text-gold" id="pa-kta-nia">-</div>
+                <div class="text-[10px] text-emerald-200 truncate" id="pa-kta-jabatan">-</div>
+              </div>
+              <div id="pa-kta-qr" class="w-16 h-16 bg-white p-1 rounded-xl shrink-0 flex items-center justify-center shadow"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Ubah Password Sendiri -->
+        <form id="form-profil-akun-password" class="bg-amber-50/60 rounded-2xl border border-amber-200 p-4 space-y-2.5">
+          <h4 class="font-bold text-amber-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-key text-amber-600"></i>
+            <span>Ubah Password / PIN Akun</span>
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="password" id="pa-new-pin" class="px-3 py-2 bg-white border border-amber-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-amber-500" placeholder="Password baru (min 4 karakter)" required minlength="4" autocomplete="new-password">
+            <input type="password" id="pa-confirm-pin" class="px-3 py-2 bg-white border border-amber-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-amber-500" placeholder="Ulangi password baru" required minlength="4" autocomplete="new-password">
+          </div>
+          <div id="pa-pin-msg" class="hidden text-[11px] font-semibold"></div>
+          <button type="submit" class="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition">
+            <i class="fa-solid fa-floppy-disk"></i>
+            <span>Simpan Password Baru</span>
+          </button>
+        </form>
+
+        <!-- Tombol Kembali ke Beranda & Logout -->
+        <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200">
+          <button type="button" id="btn-pa-beranda" class="py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-globe text-ansor"></i>
+            <span>Kembali ke Beranda</span>
+          </button>
+          <button type="button" id="btn-pa-logout" class="py-2.5 px-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Logout / Keluar</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
