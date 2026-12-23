@@ -547,7 +547,7 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
           
           <!-- Pilar 1: GP Ansor -->
           <div class="p-6 rounded-3xl bg-slate-900/80 border border-emerald-700/40 hover:border-emerald-500/70 transition shadow-lg space-y-4 relative overflow-hidden group">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-800 to-emerald-950 p-2 border border-gold/50 shadow flex items-center justify-center">
+            <div id="landing-pilar-logo-ansor" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-800 to-emerald-950 p-2 border border-gold/50 shadow flex items-center justify-center">
               <img src="img/logo-ansor.png" alt="GP Ansor" class="w-full h-full object-contain">
             </div>
             <div>
@@ -566,7 +566,7 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
 
           <!-- Pilar 2: BANSER -->
           <div class="p-6 rounded-3xl bg-slate-900/80 border border-red-700/40 hover:border-red-500/70 transition shadow-lg space-y-4 relative overflow-hidden group">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-800 to-red-950 p-2 border border-red-500/50 shadow flex items-center justify-center">
+            <div id="landing-pilar-logo-banser" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-800 to-red-950 p-2 border border-red-500/50 shadow flex items-center justify-center">
               <img src="img/logo-banser.png" alt="BANSER" class="w-full h-full object-contain">
             </div>
             <div>
@@ -585,7 +585,7 @@ $vUi  = @filemtime(__DIR__ . '/js/ui.js') ?: time();
 
           <!-- Pilar 3: MDS Rijalul Ansor -->
           <div class="p-6 rounded-3xl bg-slate-900/80 border border-amber-600/40 hover:border-amber-400/70 transition shadow-lg space-y-4 relative overflow-hidden group">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-700 to-amber-950 p-2 border border-gold shadow flex items-center justify-center">
+            <div id="landing-pilar-logo-rijalul" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-700 to-amber-950 p-2 border border-gold shadow flex items-center justify-center">
               <i class="fa-solid fa-mosque text-gold text-2xl"></i>
             </div>
             <div>

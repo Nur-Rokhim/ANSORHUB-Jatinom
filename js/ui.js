@@ -228,6 +228,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const gSiber = document.getElementById("galeri-logo-siber");
     if (gSiber) gSiber.innerHTML = getLogoHTML("siber");
 
+    const lpAnsor = document.getElementById("landing-pilar-logo-ansor");
+    if (lpAnsor) lpAnsor.innerHTML = getLogoHTML("ansor");
+
+    const lpBanser = document.getElementById("landing-pilar-logo-banser");
+    if (lpBanser) lpBanser.innerHTML = getLogoHTML("banser");
+
+    const lpRijalul = document.getElementById("landing-pilar-logo-rijalul");
+    if (lpRijalul) lpRijalul.innerHTML = getLogoHTML("rijalul");
+
     renderSignaturesPreview();
   }
 
@@ -790,6 +799,8 @@ document.addEventListener("DOMContentLoaded", () => {
       reader.onload = (ev) => {
         const dataUrl = ev.target.result;
         AnsorStore.setCustomLogo(type, dataUrl);
+        state.settings = AnsorStore.getSettings();
+        postApi("save_settings", { key: "settings", value: state.settings });
         // Update preview
         const prevEl = document.getElementById(`preview-upload-${type}`);
         if (prevEl) prevEl.innerHTML = `<img src="${dataUrl}" alt="Logo ${type}" class="w-full h-full object-contain">`;
@@ -809,6 +820,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const prevEl = document.getElementById(`preview-upload-${type}`);
       if (prevEl) prevEl.innerHTML = getLogoHTML(type);
     });
+    state.settings = AnsorStore.getSettings();
+    postApi("save_settings", { key: "settings", value: state.settings });
     renderAllLogos();
     addNotification("Logo Direset", "Semua logo kembali ke SVG default.", "info");
   });
@@ -6269,6 +6282,7 @@ _Wassalamu'alaikum Wr. Wb._
             if (typeof populateSettingsInputs === "function") populateSettingsInputs();
             if (typeof renderProfilDetails === "function") renderProfilDetails();
             if (typeof renderSignaturesPreview === "function") renderSignaturesPreview();
+            if (typeof renderAllLogos === "function") renderAllLogos();
             if (typeof renderMedsosLinks === "function") renderMedsosLinks();
           }
         }
